@@ -1,0 +1,28 @@
+# Dataset
+data/
+
+# Generated outputs and training runs
+outputs/
+runs/
+
+# Model weights: ignore by default, but keep the deployable model
+*.pt
+!models/
+!models/best.pt
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Secrets
+.env
+.streamlit/secrets.toml
+
+# OS files
+.DS_Store
+Thumbs.db
