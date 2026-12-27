@@ -28,6 +28,7 @@ CONFIDENCE_THRESHOLD = 0.50
 
 VIOLATION_CLASSES = {
     "no_helmet",
+    "no_goggle",
     "no_gloves",
     "no_boots",
     "no_vest"

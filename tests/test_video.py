@@ -112,6 +112,7 @@ def test_process_video_releases_capture_when_writer_fails(
 def test_violation_class_configuration():
     assert video.VIOLATION_CLASSES == {
         "no_helmet",
+        "no_goggle",
         "no_gloves",
         "no_boots",
         "no_vest",

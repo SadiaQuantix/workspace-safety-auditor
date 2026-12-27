@@ -1,161 +1,56 @@
 # 🦺 Workspace Safety Auditor
 
-**AI-powered Personal Protective Equipment (PPE) detection and workplace safety review**
+A Streamlit computer-vision prototype for reviewing potential personal protective equipment (PPE) observations in construction imagery. It combines a custom YOLO11n model, anonymous person tracks, browser camera previews and human review.
 
-Workspace Safety Auditor is a computer-vision project that uses a custom-trained YOLO11n model to detect people, PPE items, and selected PPE-missing classes in construction-site imagery. It provides a Streamlit interface for reviewing existing violation evidence and analyzing uploaded images and videos.
-
-> **Important:** This is a prototype decision-support tool. Model detections are potential safety observations, not verified incidents. A qualified human reviewer must confirm every alert before operational use.
+**Human review is required.** Predictions can miss PPE or produce false positives. This prototype is not a certified safety system.
 
 ## Features
 
-- **Safety dashboard** — summary metrics and charts from the available violation-event records.
-- **Image detection** — upload an image, run PPE inference, view annotated results, and download the output.
-- **Video analysis** — upload a video for frame-by-frame analysis and download the annotated video and detection results.
-- **Evidence review** — inspect saved evidence and assign a review status (`UNVERIFIED`, `CONFIRMED`, or `FALSE_POSITIVE`).
-- **Violation logging** — save potential detections with confidence information and supporting evidence.
-- **Standalone webcam monitor** — run a separate webcam monitoring script with local evidence logging.
-
-## Detected classes
-
-The model was trained using a 12-class construction PPE dataset:
-
-`helmet`, `gloves`, `vest`, `boots`, `goggles`, `Person`, `no_helmet`, `no_goggle`, `no_gloves`, `no_boots`, `forklift`, `no_vest`
-
-The current alert workflow excludes `no_goggle` because that class performed weakly during validation. Detection quality varies by class and scene conditions.
-
-## Model and validation
-
-The project uses **YOLO11n** and was trained for 10 epochs at an image size of 416 with a batch size of 4.
-
-| Metric | Validation result |
-|---|---:|
-| Precision | 78.3% |
-| Recall | 57.2% |
-| mAP@50 | 62.3% |
-| mAP@50–95 | 41.3% |
-
-These are results from the project's validation run, not a guarantee of real-world performance. The dataset is limited, and the model may miss violations or produce false detections. Performance can change with camera angle, lighting, occlusion, image quality, PPE design, and site conditions.
-
-## Project structure
-
-```text
-workspace-safety-auditor/
-├── models/
-│   └── best.pt
-├── src/
-│   ├── alerts/
-│   ├── dashboard/
-│   │   └── app.py
-│   ├── detection/
-│   │   ├── evaluate_images.py
-│   │   ├── predict.py
-│   │   ├── preview_dataset.py
-│   │   ├── process_video.py
-│   │   ├── train.py
-│   │   └── validate_dataset.py
-│   └── monitoring/
-│       ├── log_violations.py
-│       └── webcam_monitor.py
-├── tests/
-├── docs/
-├── requirements.txt
-└── .gitignore
-```
-
-Training data, generated outputs, evidence images, and training runs are excluded from the Git repository. The trained inference model is included at `models/best.pt`.
+- Analyze local images and recorded video, with annotated outputs and CSV downloads.
+- Monitor selected browser cameras in independent panels with a combined status view.
+- Track anonymous person boxes and associate explicitly detected PPE classes.
+- Review potential incidents, evidence, alert actions and worker profiles.
+- Explore filtered reports, review coverage and source summaries.
+- Queue new local changes for optional cloud sync and retry from the dashboard.
 
 ## Run locally
 
-### 1. Clone the repository
+Use Python 3.11 and run from the project root.
 
 ```bash
-git clone https://github.com/SadiaQuantix/workspace-safety-auditor.git
-cd workspace-safety-auditor
-```
-
-### 2. Create and activate an environment
-
-Python 3.11 is the development environment used for this project.
-
-```bash
-conda create -n workspace-safety python=3.11 -y
-conda activate workspace-safety
-```
-
-### 3. Install dependencies
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-### 4. Launch the dashboard
-
-Run this command from the repository root:
-
-```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
 streamlit run src/dashboard/app.py
 ```
 
-Streamlit will print a local URL (usually `http://localhost:8501`) in the terminal.
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The dashboard uses the trained model at `models/best.pt` when the local training-run model is unavailable.
 
-## Webcam monitoring
+The browser camera requires a supported browser and camera permission. Separate physical feeds require distinct available devices. The optional standalone monitor runs with `python -m src.monitoring.webcam_monitor`.
 
-The webcam monitor is a separate script; it is not launched from the Streamlit dashboard.
+## Verify
 
 ```bash
-python -m src.monitoring.webcam_monitor
+python scripts/run_checks.py
+python scripts/smoke_model.py --count 3
+python scripts/benchmark_pipeline.py --limit 20
 ```
 
-Make sure a webcam is available and permitted by your operating system. Follow the terminal/window instructions to stop monitoring.
+The last two commands require local validation images. The dataset is not included in a fresh clone.
 
-## Review workflow
+## Documentation
 
-1. Open the **Evidence Review** tab.
-2. Select a potential event.
-3. Inspect its evidence image and detection details.
-4. Set the review status to `CONFIRMED` or `FALSE_POSITIVE` after human assessment.
-5. Leave uncertain observations as `UNVERIFIED`.
+- [Architecture and behavior](docs/ARCHITECTURE.md)
+- [Local deployment](docs/DEPLOYMENT.md)
+- [Portfolio demo](docs/DEMO.md)
+- [Field evaluation](docs/FIELD_EVALUATION.md)
 
-A model-generated prediction must never be treated as a confirmed safety incident without review.
+## Data and limitations
 
-## Data and persistence notes
+Generated evidence, worker records, evaluation reports and training data remain outside the source package. A fresh installation starts without historical observations. Browser restart requests and audio playback depend on browser behavior. Anonymous track IDs can change after occlusion. The optional threshold candidates require independent validation.
 
-The raw dataset and generated files are not committed to this repository. In particular, the local application reads violation-event records and evidence from the `outputs/` directory when those files are present.
-
-A fresh clone may therefore have no historical event records or evidence to display in the dashboard's review workflow. Image and video analysis can still be used with the included model, subject to the installed dependencies and available compute resources.
-
-## Dataset and attribution
-
-The model was trained using the Ultralytics `construction-ppe` dataset. The dataset itself is not redistributed in this repository. Obtain it from its original source and review the applicable dataset terms and license before reuse or redistribution.
-
-This project uses the Ultralytics YOLO framework. Refer to the official [Ultralytics documentation](https://docs.ultralytics.com/) and its licensing information before using the framework or model in a commercial deployment.
-
-## Limitations
-
-- This is a prototype, not a certified occupational health and safety system.
-- Predictions can be incorrect; human verification is required.
-- The model does not identify or track unique workers.
-- The current system does not send email or SMS notifications.
-- Webcam monitoring runs separately from the Streamlit dashboard.
-- Video-analysis results are downloadable outputs; they are not automatically merged into the dashboard's central event-review records.
-- Image uploads are analyzed for display; they are not automatically added to the central event log.
-- Model performance has not been established for every workplace, camera, PPE type, or environmental condition.
-
-## Future improvements
-
-- Expand and balance the training dataset, especially weaker classes.
-- Improve validation with more diverse real-world footage and per-class error analysis.
-- Add configurable alert thresholds and stronger temporal filtering.
-- Integrate image and video findings into a consistent review and audit workflow.
-- Add secure, persistent storage and role-based reviewer access.
-- Evaluate deployment performance and monitoring reliability under realistic conditions.
+The model was trained on the construction PPE dataset using Ultralytics YOLO11n. The dataset is not redistributed here. Review the applicable dataset and [Ultralytics](https://docs.ultralytics.com/) licensing terms before reuse.
 
 ## Author
 
-**SadiaQuantix**
-
-- GitHub: [@SadiaQuantix](https://github.com/SadiaQuantix)
-
----
-
-Built as a practical computer-vision portfolio project exploring object detection, model evaluation, video processing, evidence logging, and Streamlit application development.
+**SadiaQuantix** · [GitHub](https://github.com/SadiaQuantix)

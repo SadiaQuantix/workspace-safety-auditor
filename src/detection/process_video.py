@@ -2,17 +2,31 @@
 from pathlib import Path
 import argparse
 import csv
+import uuid
+import sys
 import cv2
 from ultralytics import YOLO
+
+if __package__ and __package__.startswith("src."):
+    from ..monitoring.person_tracking import PersonTracker
+    from ..monitoring.tracking_overlay import TRACK_COLUMNS, draw_tracks, person_boxes, track_rows
+else:
+    if not __package__:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from monitoring.person_tracking import PersonTracker
+    from monitoring.tracking_overlay import TRACK_COLUMNS, draw_tracks, person_boxes, track_rows
 
 
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-MODEL_PATH = PROJECT_ROOT / "outputs" / "runs" / "ppe_yolo11n_full" / "weights" / "best.pt"
+MODEL_PATH = PROJECT_ROOT / "models" / "best.pt"
+if not MODEL_PATH.exists():
+    MODEL_PATH = PROJECT_ROOT / "outputs" / "runs" / "ppe_yolo11n_full" / "weights" / "best.pt"
 OUTPUT_DIR = PROJECT_ROOT / "outputs" / "video_analysis"
 
 VIOLATION_CLASSES = {
     "no_helmet",
+    "no_goggle",
     "no_gloves",
     "no_boots",
     "no_vest",
@@ -34,6 +48,8 @@ def process_video(video_path: str):
 
     output_video = OUTPUT_DIR / f"{video_path.stem}_annotated.mp4"
     output_csv = OUTPUT_DIR / f"{video_path.stem}_violations.csv"
+    tracks_csv = OUTPUT_DIR / f"{video_path.stem}_tracks_{uuid.uuid4().hex[:8]}.csv"
+    tracker = PersonTracker()
 
     print("Loading trained YOLO model...")
     model = YOLO(str(MODEL_PATH))
@@ -67,8 +83,12 @@ def process_video(video_path: str):
     violation_count = 0
     detection_count = 0
 
-    with output_csv.open("w", newline="", encoding="utf-8") as file:
+    with output_csv.open("w", newline="", encoding="utf-8") as file, tracks_csv.open(
+        "x", newline="", encoding="utf-8"
+    ) as track_file:
         csv_writer = csv.writer(file)
+        track_writer = csv.writer(track_file)
+        track_writer.writerow(TRACK_COLUMNS)
 
         csv_writer.writerow([
             "frame",
@@ -105,6 +125,9 @@ def process_video(video_path: str):
                 )
 
                 annotated_frame = results[0].plot()
+                tracks = tracker.update(person_boxes(results[0], model.names), [])
+                draw_tracks(annotated_frame, tracks)
+                track_writer.writerows(track_rows(tracks, frame_number, (frame_number - 1) / fps))
 
                 for box in results[0].boxes:
                     class_id = int(box.cls[0].item())
@@ -151,6 +174,7 @@ def process_video(video_path: str):
     print(f"Potential violation detections: {violation_count}")
     print(f"Annotated video: {output_video}")
     print(f"Violation CSV: {output_csv}")
+    print(f"Person tracks CSV: {tracks_csv}")
 
 
 if __name__ == "__main__":

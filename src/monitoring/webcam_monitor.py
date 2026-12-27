@@ -3,21 +3,29 @@ from pathlib import Path
 from datetime import datetime
 import csv
 import time
+import argparse
 
 import cv2
 from ultralytics import YOLO
 
+if __package__:
+    from .camera_recovery import RecoveringCapture
+else:
+    from camera_recovery import RecoveringCapture
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-MODEL_PATH = (
-    PROJECT_ROOT
-    / "outputs"
-    / "runs"
-    / "ppe_yolo11n_full"
-    / "weights"
-    / "best.pt"
-)
+MODEL_PATH = PROJECT_ROOT / "models" / "best.pt"
+if not MODEL_PATH.exists():
+    MODEL_PATH = (
+        PROJECT_ROOT
+        / "outputs"
+        / "runs"
+        / "ppe_yolo11n_full"
+        / "weights"
+        / "best.pt"
+    )
 
 OUTPUT_DIR = PROJECT_ROOT / "outputs" / "webcam_monitoring"
 EVIDENCE_DIR = OUTPUT_DIR / "evidence"
@@ -25,6 +33,7 @@ CSV_PATH = OUTPUT_DIR / "webcam_violations.csv"
 
 VIOLATION_CLASSES = {
     "no_helmet",
+    "no_goggle",
     "no_gloves",
     "no_boots",
     "no_vest",
@@ -100,7 +109,7 @@ def log_violation(
     return True
 
 
-def main():
+def main(retry_interval=2.0, max_attempts=5):
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
             f"Trained model not found: {MODEL_PATH}"
@@ -111,19 +120,20 @@ def main():
     print("Loading PPE detection model...")
     model = YOLO(str(MODEL_PATH))
 
-    camera = cv2.VideoCapture(
-        CAMERA_INDEX,
-        cv2.CAP_DSHOW
+    def open_camera():
+        capture = cv2.VideoCapture(CAMERA_INDEX, cv2.CAP_DSHOW)
+        capture.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        return capture
+
+    def report_camera_event(event):
+        print(f"[CAMERA {event['transition']}] {event['occurred_at']}"
+              + (f" attempt={event['attempt']}" if "attempt" in event else ""))
+
+    camera = RecoveringCapture(
+        open_camera, retry_interval=retry_interval, max_attempts=max_attempts,
+        on_event=report_camera_event,
     )
-
-    if not camera.isOpened():
-        raise RuntimeError(
-            "Webcam could not be opened. "
-            "Check camera permissions."
-        )
-
-    camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-    camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 
     frame_count = 0
     event_count = 0
@@ -149,7 +159,7 @@ def main():
                 success, frame = camera.read()
 
                 if not success:
-                    print("Could not read webcam frame.")
+                    print("Camera recovery attempts exhausted. Monitoring stopped.")
                     break
 
                 frame_count += 1
@@ -257,4 +267,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--retry-interval", type=float, default=2.0)
+    parser.add_argument("--max-attempts", type=int, default=5)
+    args = parser.parse_args()
+    main(retry_interval=args.retry_interval, max_attempts=args.max_attempts)

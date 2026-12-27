@@ -178,6 +178,7 @@ def upload_evidence(local_path: str, storage_path: str) -> str:
 def save_event(
     event: dict[str, Any],
     local_evidence_path: str | None = None,
+    ignore_duplicates: bool = False,
 ) -> None:
     """Upload evidence and upsert the event using its stable ID."""
     client = get_client()
@@ -204,6 +205,7 @@ def save_event(
     client.table("violation_events").upsert(
         record,
         on_conflict="event_id",
+        ignore_duplicates=ignore_duplicates,
     ).execute()
 
 
