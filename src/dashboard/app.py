@@ -573,6 +573,7 @@ def alert_center_page():
             try:
                 cloud_error = update_alert_status(event_id, "RESOLVED", operator, note)
                 st.success("Alert resolved. Evidence review status was not changed.")
+                st.audio(alert_tone("LOW"), format="audio/wav", autoplay=True)
                 if cloud_error:
                     st.warning(cloud_error)
                 st.rerun()
@@ -1255,7 +1256,9 @@ def _live_camera_panel(camera):
         current_alerts = set(stats.get("active_incidents", stats.get("active", [])))
         previous_alerts = st.session_state.get(f"{prefix}_audio_previous", set())
         if current_alerts - previous_alerts:
-            st.audio(alert_tone(), format="audio/wav", autoplay=True)
+            # no_helmet is treated as critical; other PPE violations are warnings.
+            is_critical = any("no_helmet" in str(item).lower() for item in current_alerts - previous_alerts)
+            st.audio(alert_tone("HIGH" if is_critical else "MEDIUM"), format="audio/wav", autoplay=True)
         st.session_state[f"{prefix}_audio_previous"] = current_alerts
         camera_state = tracker.state(camera_id)
         st.caption(f"Camera connection health: {camera_state}")
