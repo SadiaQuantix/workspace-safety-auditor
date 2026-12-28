@@ -1,5 +1,4 @@
-"""Generate a short, non-musical notification tone for optional live alerts."""
-
+"""Generate distinct warning, critical, and resolved notification tones."""
 from functools import lru_cache
 from io import BytesIO
 import math
@@ -9,14 +8,34 @@ import wave
 
 @lru_cache(maxsize=3)
 def alert_tone(severity="HIGH"):
-    frequency = {"HIGH": 880, "MEDIUM": 660, "LOW": 440}.get(severity, 660)
+    """Return a short WAV alert: double beep, urgent triple alarm, or resolve chime."""
+    severity = str(severity).upper()
     rate = 22050
     samples = bytearray()
-    for index in range(int(rate * 0.35)):
-        t = index / rate
-        envelope = min(1.0, t / 0.015, (0.35 - t) / 0.035)
-        value = int(6000 * max(0, envelope) * math.sin(2 * math.pi * frequency * t))
-        samples.extend(struct.pack("<h", value))
+
+    if severity == "HIGH":
+        # Critical: three urgent, high-pitched pulses.
+        pattern = [(1046, 0.16), (0, 0.09), (1046, 0.16), (0, 0.09), (1318, 0.24)]
+    elif severity == "LOW":
+        # Resolved: two soft descending confirmation notes.
+        pattern = [(784, 0.16), (0, 0.05), (587, 0.22)]
+    else:
+        # Warning: two moderate beeps.
+        pattern = [(660, 0.16), (0, 0.10), (660, 0.20)]
+
+    for frequency, duration in pattern:
+        count = int(rate * duration)
+        for index in range(count):
+            t = index / rate
+            if frequency == 0:
+                value = 0
+            else:
+                fade_in = min(1.0, t / 0.012)
+                fade_out = min(1.0, (duration - t) / 0.025)
+                envelope = max(0.0, min(fade_in, fade_out))
+                value = int(5200 * envelope * math.sin(2 * math.pi * frequency * t))
+            samples.extend(struct.pack("<h", value))
+
     output = BytesIO()
     with wave.open(output, "wb") as audio:
         audio.setnchannels(1)
