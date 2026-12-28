@@ -71,13 +71,6 @@ ALERT_COLUMNS = [
 ]
 ALERT_STATUSES = ["ACTIVE", "ACKNOWLEDGED", "RESOLVED"]
 
-st.set_page_config(
-    page_title="Workspace Safety Auditor",
-    page_icon="🦺",
-    layout="wide"
-)
-
-
 # --------------------------------------------------
 # MODEL, DATA AND PERSISTENCE
 # --------------------------------------------------
