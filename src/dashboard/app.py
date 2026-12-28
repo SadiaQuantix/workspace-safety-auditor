@@ -33,7 +33,7 @@ from monitoring.operations_log import recent_errors, record_error
 from alerts.alert_history import action_history, append_action
 from monitoring.camera_recovery import BrowserRecovery
 from monitoring.evidence_naming import build_evidence_filename
-from storage import supabase_store
+from storage import supabase_store, user_auth
 from storage.sync_queue import SyncQueue
 from monitoring.live_camera import LivePPEProcessor
 from monitoring.camera_health import CameraHealthTracker, recovery_record
@@ -42,15 +42,21 @@ ROOT = Path(__file__).resolve().parents[2]
 MODEL_PATH = ROOT / "outputs" / "runs" / "ppe_yolo11n_full" / "weights" / "best.pt"
 if not MODEL_PATH.is_file():
     MODEL_PATH = ROOT / "models" / "best.pt"
-EVENTS_FILE = ROOT / "outputs" / "violations" / "violation_events.csv"
-EVIDENCE_DIR = ROOT / "outputs" / "violations" / "evidence"
-IMAGE_OUTPUT = ROOT / "outputs" / "streamlit_images"
-VIDEO_OUTPUT = ROOT / "outputs" / "streamlit_videos"
-ALERTS_FILE = ROOT / "outputs" / "alerts" / "safety_alerts.csv"
-ALERT_HISTORY_FILE = ROOT / "outputs" / "alerts" / "alert_actions.csv"
-REVIEW_HISTORY_FILE = ROOT / "outputs" / "violations" / "review_actions.csv"
-SYNC_QUEUE = SyncQueue(ROOT / "outputs" / "sync" / "pending.sqlite3")
-OPERATIONS_LOG = ROOT / "outputs" / "operations" / "errors.csv"
+
+# Authentication runs before any user data is read or written.
+st.set_page_config(page_title="Workspace Safety Auditor", page_icon="🦺", layout="wide")
+USER_ID = user_auth.auth_gate()
+USER_DATA_DIR = ROOT / "outputs" / "user_data" / USER_ID
+USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+EVENTS_FILE = USER_DATA_DIR / "violations" / "violation_events.csv"
+EVIDENCE_DIR = USER_DATA_DIR / "violations" / "evidence"
+IMAGE_OUTPUT = USER_DATA_DIR / "streamlit_images"
+VIDEO_OUTPUT = USER_DATA_DIR / "streamlit_videos"
+ALERTS_FILE = USER_DATA_DIR / "alerts" / "safety_alerts.csv"
+ALERT_HISTORY_FILE = USER_DATA_DIR / "alerts" / "alert_actions.csv"
+REVIEW_HISTORY_FILE = USER_DATA_DIR / "violations" / "review_actions.csv"
+SYNC_QUEUE = SyncQueue(USER_DATA_DIR / "sync" / "pending.sqlite3")
+OPERATIONS_LOG = USER_DATA_DIR / "operations" / "errors.csv"
 
 STATUSES = ["UNVERIFIED", "CONFIRMED", "FALSE_POSITIVE"]
 VIOLATION_CLASSES = {"no_helmet", "no_goggle", "no_gloves", "no_boots", "no_vest"}
@@ -264,6 +270,7 @@ def _save_system_alert(alert: dict):
         local = local.drop_duplicates(subset=["event_id"], keep="first")
         _write_local_alerts(local)
 
+    alert["owner_id"] = USER_ID
     sync_version = SYNC_QUEUE.enqueue("alert", event_id, {})
     if supabase_store.is_configured():
         try:
@@ -587,10 +594,7 @@ def alert_center_page():
             f"Note: {alert.get('resolution_note') or 'None'}"
         )
 
-    st.warning(
-        "This version records an operator label but does not authenticate users or enforce roles. "
-        "Use authenticated access/RLS before treating operator labels as verified identities."
-    )
+    st.caption("Alert actions are scoped to your signed-in account. Operator labels are not role verification.")
 
 def get_violation_counts(results, model):
     counts = {}
@@ -631,6 +635,7 @@ def _record_detection_events(
 
         event = {
             "event_id": event_id,
+            "owner_id": USER_ID,
             "processed_at": datetime.now(timezone.utc).isoformat(),
             "source_image": source,
             "violation_type": class_name,
@@ -1520,7 +1525,7 @@ def worker_registry_page():
         "Local employee directory. Registration does not identify a person automatically "
         "in camera footage; employee IDs must only be assigned after a verified match."
     )
-    registry_file = ROOT / "outputs" / "private_workers" / "worker_registry.csv"
+    registry_file = USER_DATA_DIR / "private_workers" / "worker_registry.csv"
     try:
         workers = list_workers(registry_file)
     except (OSError, csv.Error) as exc:
@@ -1600,11 +1605,7 @@ def worker_registry_page():
         except Exception as exc:
             st.error(f"Could not update worker status: {exc}")
 
-    st.warning(
-        "Privacy: this registry is stored locally and contains employee information. "
-        "Do not commit outputs/private_workers/ to GitHub. Cloud sync is intentionally "
-        "not enabled until authenticated access and row-level security are configured."
-    )
+    st.caption("Worker records are stored in this signed-in account’s isolated workspace.")
 
 
 def reports_page():
