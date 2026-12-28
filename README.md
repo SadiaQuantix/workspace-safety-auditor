@@ -13,6 +13,20 @@ A Streamlit computer-vision prototype for reviewing potential personal protectiv
 - Explore filtered reports, review coverage and source summaries.
 - Queue new local changes for optional cloud sync and retry from the dashboard.
 
+## Private accounts and data isolation
+
+The hosted dashboard requires an individual Supabase Auth email/password account. Each signed-in account has its own local workspace, database rows and private evidence-storage folder. Row-level security restricts event, alert and evidence access to the authenticated owner. Do not configure a Supabase service-role/secret key as the app key.
+
+Configure these values in Streamlit Secrets before deployment:
+
+```toml
+SUPABASE_URL = "https://YOUR_PROJECT.supabase.co"
+SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_OR_LEGACY_ANON_KEY"
+SUPABASE_BUCKET = "safety-evidence"
+```
+
+New accounts can be created from the app's sign-up tab. If Supabase email confirmation is enabled, users must confirm their address before signing in. Historical events, alerts and evidence without a verified owner are intentionally kept unassigned and are not visible to newly registered accounts; they are not automatically transferred to the first account.
+
 ## Run locally
 
 Use Python 3.11 and run from the project root.
