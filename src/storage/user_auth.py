@@ -22,6 +22,8 @@ def _public_key() -> str:
     key = _setting("SUPABASE_ANON_KEY") or _setting("SUPABASE_KEY")
     if not key:
         raise RuntimeError("Set SUPABASE_URL and SUPABASE_ANON_KEY in Streamlit Secrets.")
+    if key.startswith("sb_secret_"):
+        raise RuntimeError("A secret/service key cannot be used for user login. Configure the publishable/anon key.")
     if key.count(".") == 2:
         try:
             payload = key.split(".")[1]
