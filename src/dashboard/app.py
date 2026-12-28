@@ -419,6 +419,7 @@ def _execute_sync_job(kind, item_id, payload):
             raise ValueError("Local alert is missing")
         row = matches.iloc[0].astype(object)
         alert = row.where(pd.notna(row), None).to_dict()
+        alert["owner_id"] = USER_ID
         supabase_store.get_client().table("safety_alerts").upsert(
             alert, on_conflict="event_id", ignore_duplicates=True
         ).execute()
