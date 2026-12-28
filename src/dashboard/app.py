@@ -466,17 +466,10 @@ def alert_center_page():
         "Operational alert lifecycle is separate from Evidence Review. "
         "Acknowledging or resolving an alert does not confirm or reject the underlying detection."
     )
-    alert_audio_enabled = st.checkbox("Play a tone for new local alerts", value=False, key="center_audio_enabled")
-    if alert_audio_enabled:
-        st.caption("Browser autoplay permission is required. Alerts already open when enabled do not sound.")
-        if st.button("Preview alert tone", key="preview_center_tone"):
-            st.audio(alert_tone("HIGH"), format="audio/wav")
+    st.caption("Automatic sound alerts are enabled for new alerts; browser autoplay permission may be required.")
 
     @st.fragment(run_every="3s")
     def local_alert_sound():
-        if not alert_audio_enabled:
-            st.session_state.pop("center_audio_seen", None)
-            return
         local = _read_local_alerts()
         active = local[local["status"].astype(str).str.upper() == "ACTIVE"]
         ids = set(active["event_id"].astype(str))
@@ -921,6 +914,27 @@ def video_analysis_page():
 # LIVE CAMERA MONITORING
 # --------------------------------------------------
 
+def _webrtc_rtc_configuration():
+    """Use STUN plus optional TURN credentials configured in Streamlit secrets."""
+    ice_servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    try:
+        turn_urls = st.secrets.get("TURN_URLS", [])
+        turn_username = st.secrets.get("TURN_USERNAME", "")
+        turn_credential = st.secrets.get("TURN_CREDENTIAL", "")
+    except Exception:
+        turn_urls, turn_username, turn_credential = [], "", ""
+
+    if isinstance(turn_urls, str):
+        turn_urls = [url.strip() for url in turn_urls.split(",") if url.strip()]
+    if turn_urls and turn_username and turn_credential:
+        ice_servers.append({
+            "urls": list(turn_urls),
+            "username": str(turn_username),
+            "credential": str(turn_credential),
+        })
+    return {"iceServers": ice_servers}
+
+
 def live_monitoring_page():
     st.header("Live Camera Monitoring")
     registry = ROOT / "outputs" / "cameras" / "browser_cameras.json"
@@ -1057,10 +1071,7 @@ def _live_camera_panel(camera):
                 st.caption("Experimental thresholds from validation images. Human review is required.")
             except (ValueError, KeyError, OSError, TypeError) as exc:
                 st.warning(f"Candidate thresholds could not be loaded: {exc}")
-    audio_enabled = st.checkbox(
-        "Play a notification when a new PPE alert appears", value=False, key=f"{prefix}_audio"
-    )
-    st.caption("Audio requires browser autoplay permission and may need a user interaction first.")
+    st.caption("Automatic sound alerts are enabled for new PPE incidents; browser autoplay permission may be required.")
     auto_recover = st.checkbox("Keep this camera running with bounded restart attempts",
                                value=False, key=f"{prefix}_auto_recover")
     retry_seconds, max_attempts = 3, 5
@@ -1129,7 +1140,7 @@ def _live_camera_panel(camera):
             camera_id=camera_id,
             class_thresholds=class_thresholds,
         ),
-        rtc_configuration={"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},
+        rtc_configuration=_webrtc_rtc_configuration(),
         media_stream_constraints={
             "video": {"deviceId": {"exact": camera["device_id"]}} if camera.get("device_id") else True,
             "audio": False,
@@ -1213,7 +1224,7 @@ def _live_camera_panel(camera):
 
         current_alerts = set(stats.get("active_incidents", stats.get("active", [])))
         previous_alerts = st.session_state.get(f"{prefix}_audio_previous", set())
-        if audio_enabled and current_alerts - previous_alerts:
+        if current_alerts - previous_alerts:
             st.audio(alert_tone(), format="audio/wav", autoplay=True)
         st.session_state[f"{prefix}_audio_previous"] = current_alerts
         camera_state = tracker.state(camera_id)
