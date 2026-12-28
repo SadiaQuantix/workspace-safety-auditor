@@ -914,16 +914,46 @@ def video_analysis_page():
 # LIVE CAMERA MONITORING
 # --------------------------------------------------
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _cloudflare_turn_ice_servers(turn_key_id: str, turn_api_token: str):
+    """Generate short-lived Cloudflare TURN credentials server-side."""
+    import requests
+
+    response = requests.post(
+        f"https://rtc.live.cloudflare.com/v1/turn/keys/{turn_key_id}/credentials/generate-ice-servers",
+        headers={
+            "Authorization": f"Bearer {turn_api_token}",
+            "Content-Type": "application/json",
+        },
+        json={"ttl": 86400},
+        timeout=10,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    servers = payload.get("iceServers")
+    if not isinstance(servers, list) or not servers:
+        raise RuntimeError("Cloudflare did not return ICE servers.")
+    return servers
+
+
 def _webrtc_rtc_configuration():
-    """Use STUN plus optional TURN credentials configured in Streamlit secrets."""
+    """Prefer authenticated TURN relay; retain STUN as a fallback."""
     ice_servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    try:
+        turn_key_id = str(st.secrets.get("TURN_KEY_ID", "")).strip()
+        turn_api_token = str(st.secrets.get("TURN_KEY_API_TOKEN", "")).strip()
+        if turn_key_id and turn_api_token:
+            return {"iceServers": _cloudflare_turn_ice_servers(turn_key_id, turn_api_token)}
+    except Exception as exc:
+        st.warning(f"TURN relay credentials could not be loaded; using STUN fallback. {str(exc)[:180]}")
+
+    # Optional static TURN credentials for other providers.
     try:
         turn_urls = st.secrets.get("TURN_URLS", [])
         turn_username = st.secrets.get("TURN_USERNAME", "")
         turn_credential = st.secrets.get("TURN_CREDENTIAL", "")
     except Exception:
         turn_urls, turn_username, turn_credential = [], "", ""
-
     if isinstance(turn_urls, str):
         turn_urls = [url.strip() for url in turn_urls.split(",") if url.strip()]
     if turn_urls and turn_username and turn_credential:
