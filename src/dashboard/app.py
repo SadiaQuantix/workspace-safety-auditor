@@ -132,7 +132,6 @@ def _rewrite_local_csv(df: pd.DataFrame):
     temp_file.replace(EVENTS_FILE)
 
 
-@st.cache_data(ttl=15, show_spinner=False)
 def load_events():
     if supabase_store.is_configured():
         try:
@@ -271,6 +270,7 @@ def _save_system_alert(alert: dict):
             if exists:
                 row = local.loc[local["event_id"].astype(str) == event_id].iloc[0]
                 alert = row.astype(object).where(pd.notna(row), None).to_dict()
+            alert["owner_id"] = supabase_store.user_auth.current_user_id()
             supabase_store.get_client().table("safety_alerts").insert(alert).execute()
             SYNC_QUEUE.discard("alert", event_id, sync_version)
         except Exception as exc:
@@ -290,6 +290,7 @@ def _alert_for_event(event: dict) -> dict:
     source = str(event.get("source_type") or "unknown").replace("_", " ")
     return {
         "event_id": str(event.get("event_id") or ""),
+        "owner_id": supabase_store.user_auth.current_user_id(),
         "created_at": str(event.get("processed_at") or datetime.now(timezone.utc).isoformat()),
         "severity": severity,
         "title": f"{readable} detected",
@@ -389,7 +390,7 @@ def update_alert_status(
     if supabase_store.is_configured():
         try:
             client = supabase_store.get_client()
-            response = client.table("safety_alerts").update(payload).eq("event_id", str(event_id)).execute()
+            response = client.table("safety_alerts").update(payload).eq("event_id", str(event_id)).eq("owner_id", supabase_store.user_auth.current_user_id()).execute()
             if not response.data:
                 raise RuntimeError("Cloud alert was not found.")
             SYNC_QUEUE.discard("alert_status", event_id, sync_version)
@@ -968,7 +969,7 @@ def _webrtc_rtc_configuration():
 
 def live_monitoring_page():
     st.header("Live Camera Monitoring")
-    registry = ROOT / "outputs" / "cameras" / "browser_cameras.json"
+    registry = USER_DATA_DIR / "cameras" / "browser_cameras.json"
     try:
         cameras = list_cameras(registry)
     except (ValueError, OSError) as exc:
@@ -1123,7 +1124,7 @@ def _live_camera_panel(camera):
 
     # Employee identity is manually assigned from the verified local registry.
     # No face recognition or automatic identity matching is performed.
-    registry_file = ROOT / "outputs" / "private_workers" / "worker_registry.csv"
+    registry_file = USER_DATA_DIR / "private_workers" / "worker_registry.csv"
     try:
         active_workers = [
             worker for worker in list_workers(registry_file)
