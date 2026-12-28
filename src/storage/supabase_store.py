@@ -1,254 +1,129 @@
-
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import streamlit as st
-from supabase import create_client
+from storage import user_auth
 
 
-def _setting(name: str, default: str | None = None) -> str | None:
-    value = os.getenv(name)
-    if value:
-        return value
-
-    try:
-        value = st.secrets.get(name)
-        if value:
-            return str(value)
-    except Exception:
-        pass
-
-    return default
-
-
-@st.cache_resource(show_spinner=False)
 def get_client():
-    """Create and cache the Supabase client."""
-    url = _setting("SUPABASE_URL")
-    key = _setting("SUPABASE_KEY")
-
-    if not url or not key:
-        return None
-
-    return create_client(url, key)
+    """Return only the current Streamlit user's authenticated Supabase client."""
+    return user_auth.get_client()
 
 
 def clear_client_cache() -> None:
-    """Clear cached credentials/client after configuration changes."""
-    get_client.clear()
+    """No shared client cache exists; retained for diagnostics compatibility."""
+    return None
 
 
 def is_configured() -> bool:
-    return get_client() is not None
+    return user_auth.is_configured()
 
 
 def get_bucket() -> str:
-    return _setting("SUPABASE_BUCKET", "safety-evidence") or "safety-evidence"
+    try:
+        value = st.secrets.get("SUPABASE_BUCKET")
+        return str(value) if value else "safety-evidence"
+    except Exception:
+        return "safety-evidence"
 
 
 def get_connection_diagnostics() -> dict[str, Any]:
-    """Return safe configuration details without exposing credentials."""
-    url = _setting("SUPABASE_URL")
-    key = _setting("SUPABASE_KEY")
-
-    host = None
-    if url:
-        host = urlparse(url).hostname
-
-    return {
-        "url_configured": bool(url),
-        "key_configured": bool(key),
-        "project_host": host or "Unavailable",
-        "bucket": get_bucket(),
-        "client_created": False,
-        "connection_ok": False,
-        "event_count": 0,
-        "error": None,
-    }
+    try:
+        client = get_client()
+        user_id = user_auth.current_user_id()
+        response = client.table("violation_events").select("event_id", count="exact").limit(1).execute()
+        return {
+            "url_configured": True, "key_configured": True,
+            "project_host": urlparse(user_auth._url()).hostname or "Unavailable",
+            "bucket": get_bucket(), "client_created": True,
+            "connection_ok": True, "event_count": response.count or 0,
+            "user_scope": user_id, "error": None,
+        }
+    except Exception as exc:
+        return {
+            "url_configured": is_configured(), "key_configured": is_configured(),
+            "project_host": "Unavailable", "bucket": get_bucket(),
+            "client_created": False, "connection_ok": False,
+            "event_count": 0, "error": f"{type(exc).__name__}: {exc}",
+        }
 
 
 def test_connection() -> dict[str, Any]:
-    """Test database access and obtain the exact visible event count."""
-    result = get_connection_diagnostics()
-
-    try:
-        client = get_client()
-
-        if client is None:
-            result["error"] = (
-                "SUPABASE_URL or SUPABASE_KEY is missing."
-            )
-            return result
-
-        result["client_created"] = True
-
-        response = (
-            client.table("violation_events")
-            .select("event_id", count="exact")
-            .limit(1)
-            .execute()
-        )
-
-        result["connection_ok"] = True
-        result["event_count"] = response.count or 0
-
-    except Exception as exc:
-        result["error"] = f"{type(exc).__name__}: {exc}"
-
-    return result
+    return get_connection_diagnostics()
 
 
 def fetch_events() -> list[dict[str, Any]]:
-    """Fetch all visible events using explicit pagination."""
     client = get_client()
-
-    if client is None:
-        raise RuntimeError(
-            "Supabase is not configured. Check SUPABASE_URL and SUPABASE_KEY."
-        )
-
     all_events: list[dict[str, Any]] = []
-    page_size = 500
-    start = 0
-
+    page_size, start = 500, 0
     while True:
-        response = (
-            client.table("violation_events")
-            .select("*")
-            .order("processed_at", desc=True)
-            .range(start, start + page_size - 1)
-            .execute()
-        )
-
+        response = (client.table("violation_events").select("*")
+                    .order("processed_at", desc=True)
+                    .range(start, start + page_size - 1).execute())
         batch = response.data or []
         all_events.extend(batch)
-
         if len(batch) < page_size:
             break
-
         start += page_size
-
     return all_events
 
 
+def _owned_storage_path(storage_path: str) -> str:
+    user_id = user_auth.current_user_id()
+    clean = str(storage_path).replace("\\", "/").lstrip("/")
+    if clean.startswith(user_id + "/"):
+        return clean
+    if clean.startswith("events/"):
+        return f"{user_id}/{clean}"
+    return f"{user_id}/events/{Path(clean).name}"
+
+
 def upload_evidence(local_path: str, storage_path: str) -> str:
-    """Upload or replace an evidence file in the private bucket."""
-    client = get_client()
-
-    if client is None:
-        raise RuntimeError("Supabase is not configured.")
-
     path = Path(local_path)
-
     if not path.is_file():
         raise FileNotFoundError(f"Evidence file not found: {path}")
-
-    content_type = (
-        "image/png"
-        if path.suffix.lower() == ".png"
-        else "image/jpeg"
-    )
-
+    content_type = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
+    owned_path = _owned_storage_path(storage_path)
+    bucket = get_client().storage.from_(get_bucket())
     payload = path.read_bytes()
-    bucket = client.storage.from_(get_bucket())
-
     try:
-        bucket.upload(
-            path=storage_path,
-            file=payload,
-            file_options={
-                "content-type": content_type,
-                "upsert": "true",
-            },
-        )
+        bucket.upload(path=owned_path, file=payload,
+                      file_options={"content-type": content_type, "upsert": "true"})
     except Exception:
-        bucket.update(
-            path=storage_path,
-            file=payload,
-            file_options={"content-type": content_type},
-        )
-
-    return storage_path
+        bucket.update(path=owned_path, file=payload,
+                      file_options={"content-type": content_type})
+    return owned_path
 
 
-def save_event(
-    event: dict[str, Any],
-    local_evidence_path: str | None = None,
-    ignore_duplicates: bool = False,
-) -> None:
-    """Upload evidence and upsert the event using its stable ID."""
-    client = get_client()
-
-    if client is None:
-        raise RuntimeError("Supabase is not configured.")
-
+def save_event(event: dict[str, Any], local_evidence_path: str | None = None,
+               ignore_duplicates: bool = False) -> None:
     record = dict(event)
-
+    record["owner_id"] = user_auth.current_user_id()
     if local_evidence_path:
-        storage_path = str(
-            record.get("evidence_path")
-            or (
-                f"events/{record['event_id']}/"
-                f"{Path(local_evidence_path).name}"
-            )
-        )
-
-        record["evidence_path"] = upload_evidence(
-            local_evidence_path,
-            storage_path,
-        )
-
-    client.table("violation_events").upsert(
-        record,
-        on_conflict="event_id",
-        ignore_duplicates=ignore_duplicates,
+        original = str(record.get("evidence_path") or
+                       f"events/{record['event_id']}/{Path(local_evidence_path).name}")
+        record["evidence_path"] = upload_evidence(local_evidence_path, original)
+    get_client().table("violation_events").upsert(
+        record, on_conflict="event_id", ignore_duplicates=ignore_duplicates
     ).execute()
 
 
 def update_event_status(event_id: str, status: str) -> None:
-    client = get_client()
-
-    if client is None:
-        raise RuntimeError("Supabase is not configured.")
-
-    response = (
-        client.table("violation_events")
-        .update({"status": status})
-        .eq("event_id", event_id)
-        .execute()
-    )
-
+    response = (get_client().table("violation_events").update({"status": status})
+                .eq("event_id", event_id)
+                .eq("owner_id", user_auth.current_user_id()).execute())
     if not response.data:
-        raise RuntimeError(
-            f"No database event was updated for ID: {event_id}"
-        )
+        raise RuntimeError("No event belonging to this account was updated.")
 
 
-def create_signed_evidence_url(
-    storage_path: str,
-    expires_in: int = 3600,
-) -> str | None:
+def create_signed_evidence_url(storage_path: str, expires_in: int = 3600) -> str | None:
     if not storage_path:
         return None
-
-    client = get_client()
-
-    if client is None:
-        return None
-
-    result = (
-        client.storage.from_(get_bucket())
-        .create_signed_url(storage_path, expires_in)
-    )
-
+    owned_path = _owned_storage_path(storage_path)
+    result = get_client().storage.from_(get_bucket()).create_signed_url(owned_path, expires_in)
     if isinstance(result, dict):
-        return (
-            result.get("signedURL")
-            or result.get("signedUrl")
-        )
-
+        return result.get("signedURL") or result.get("signedUrl")
     return None
