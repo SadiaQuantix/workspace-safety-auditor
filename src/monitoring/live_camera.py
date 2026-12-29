@@ -17,7 +17,7 @@ from .evidence_naming import build_evidence_filename
 from .frame_freshness import FrameFreshness
 from .person_tracking import PersonTracker
 from .tracking_overlay import draw_tracks
-from .incident_window import IncidentWindow, incident_observations
+from .incident_window import IncidentWindow, incident_observations, camera_incident_observations
 if __package__.startswith("src."):
     from ..detection.threshold_profile import keep_prediction, prediction_floor
 else:
@@ -40,6 +40,8 @@ class LivePPEProcessor(VideoProcessorBase):
         model_path: str,
         project_root: str,
         confidence: float = 0.35,
+        evidence_dir: str | None = None,
+        max_inference_fps: float = 2.0,
         image_size: int = 640,
         process_every_n_frames: int = 2,
         event_cooldown: float = 15.0,
@@ -52,7 +54,7 @@ class LivePPEProcessor(VideoProcessorBase):
     ):
         self.model = YOLO(model_path)
         self.project_root = Path(project_root)
-        self.evidence_dir = self.project_root / "outputs" / "violations" / "evidence"
+        self.evidence_dir = Path(evidence_dir) if evidence_dir else self.project_root / "outputs" / "violations" / "evidence"
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
 
         # Selected manually by the operator; this is not facial recognition.
@@ -64,6 +66,8 @@ class LivePPEProcessor(VideoProcessorBase):
         self.class_thresholds = dict(class_thresholds or {})
         self.image_size = int(image_size)
         self.process_every_n_frames = max(1, int(process_every_n_frames))
+        self.max_inference_fps = max(0.5, float(max_inference_fps))
+        self._last_inference_at = 0.0
 
         # event_cooldown is retained for compatibility with existing app.py calls.
         # Incident-based suppression below replaces the old timer-based behaviour.
@@ -148,7 +152,7 @@ class LivePPEProcessor(VideoProcessorBase):
             "event_id": event_id,
             "processed_at": datetime.now(timezone.utc).isoformat(),
             "source_image": (f"{self.camera_name} live stream [{self.camera_id}]"
-                             + (f" | Track {track_id}" if track_id is not None else " | Unassigned track")),
+                             + (f" | Track {track_id}" if track_id is not None else " | Camera-level incident; identity not assigned")),
             "violation_type": violation_type,
             "confidence": confidence,
             "evidence_path": str(
@@ -166,6 +170,9 @@ class LivePPEProcessor(VideoProcessorBase):
     def _update_incident_states(self, observations, result, tracks):
         """Save each track/class incident once until it has been absent long enough."""
         now = time.monotonic()
+        # Track IDs can change when a person is briefly occluded or detections flicker.
+        # Group by violation class so one continuous camera incident creates one event.
+        observations = camera_incident_observations(observations)
         for key in self._incidents.candidates(observations, now):
             track_id, violation_type = key
             if self._queue_new_incident(violation_type, observations[key], result, track_id, tracks):
@@ -186,14 +193,17 @@ class LivePPEProcessor(VideoProcessorBase):
                     image, (960, new_height), interpolation=cv2.INTER_AREA
                 )
 
-            if (
+            now = time.monotonic()
+            inference_interval = 1.0 / self.max_inference_fps
+            if self._last_annotated is not None and (
                 self.frame_count % self.process_every_n_frames != 0
-                and self._last_annotated is not None
+                or now - self._last_inference_at < inference_interval
             ):
                 return av.VideoFrame.from_ndarray(
                     self._last_annotated, format="bgr24"
                 )
 
+            self._last_inference_at = time.monotonic()
             result = self.model.predict(
                 source=image,
                 imgsz=self.image_size,
