@@ -20,10 +20,15 @@ class BrowserRecovery:
         self.attempts = 0
         self.deadline = None
 
-    def tick(self, enabled, healthy):
+    def tick(self, enabled, healthy, started=None):
         now = self.clock()
         if not enabled:
             self.phase, self.desired, self.attempts, self.deadline = "IDLE", None, 0, None
+        elif self.phase == "IDLE" and started is False:
+            # Browsers require a user gesture to acquire camera permission.
+            # Keep streamlit-webrtc's manual START control available until the
+            # operator starts the camera; recovery takes over only afterwards.
+            self.desired = None
         elif self.phase == "IDLE":
             self.phase, self.desired = "STARTING", True
             self.attempts = 1
