@@ -1157,6 +1157,26 @@ def live_monitoring_page():
         _live_camera_panel(active_cameras[camera_id])
 
 
+def _build_live_processor(**kwargs):
+    """Build the live processor across deployments with older constructor signatures.
+
+    Some cached Streamlit deployments may still load a LivePPEProcessor version
+    that predates the evidence_dir argument. Keep evidence in the authenticated
+    user's directory even when that older constructor is loaded.
+    """
+    try:
+        return LivePPEProcessor(**kwargs)
+    except TypeError as exc:
+        if "evidence_dir" not in str(exc) or "unexpected keyword" not in str(exc):
+            raise
+        legacy_kwargs = dict(kwargs)
+        evidence_dir = Path(legacy_kwargs.pop("evidence_dir"))
+        processor = LivePPEProcessor(**legacy_kwargs)
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        processor.evidence_dir = evidence_dir
+        return processor
+
+
 def _live_camera_panel(camera):
     camera_id = camera["id"]
     camera_name = camera["name"]
@@ -1257,7 +1277,7 @@ def _live_camera_panel(camera):
 
     ctx = webrtc_streamer(
         key=f"{prefix}_stream",
-        video_processor_factory=lambda: LivePPEProcessor(
+        video_processor_factory=lambda: _build_live_processor(
             model_path=str(MODEL_PATH),
             project_root=str(ROOT),
             evidence_dir=str(EVIDENCE_DIR),
