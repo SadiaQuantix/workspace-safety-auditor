@@ -25,7 +25,7 @@ class RTSPConfigTests(unittest.TestCase):
         self.assertEqual(source.redacted_url, "rtsps://camera.local:8554/live/ch0")
 
     def test_query_credentials_are_not_in_display_url(self):
-                  "rtsp://camera.local/live" + chr(10))
+        source = parse_rtsp_source("rtsp://camera.local/live?token=private")
         self.assertNotIn("private", source.redacted_url)
 
     def test_rejects_non_rtsp_schemes(self):
