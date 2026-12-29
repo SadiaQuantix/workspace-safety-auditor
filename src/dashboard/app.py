@@ -1236,9 +1236,6 @@ def _live_camera_panel(camera):
     recovery = st.session_state[recovery_key]
     recovery.retry_interval = float(retry_seconds)
     recovery.max_attempts = int(max_attempts)
-    if not auto_recover or recovery.phase == "IDLE":
-        recovery.tick(auto_recover, False)
-
     # Employee identity is manually assigned from the verified local registry.
     # No face recognition or automatic identity matching is performed.
     registry_file = USER_DATA_DIR / "private_workers" / "worker_registry.csv"
@@ -1318,7 +1315,7 @@ def _live_camera_panel(camera):
         st.session_state.camera_fleet.observe(camera_id, bool(ctx.state.playing), stats)
         is_playing = bool(ctx.state.playing) and frame_state in {"FRESH", "REPEATED_FRAME"}
         previous_desired = recovery.desired
-        recovery.tick(auto_recover, is_playing)
+        recovery.tick(auto_recover, is_playing, started=bool(ctx.state.playing))
         if recovery.desired != previous_desired:
             st.rerun()
         if auto_recover:
