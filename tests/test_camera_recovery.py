@@ -70,6 +70,13 @@ class BrowserRecoveryTests(unittest.TestCase):
         self.now = 0
         self.recovery = BrowserRecovery(2, 2, 5, clock=lambda: self.now)
 
+    def test_auto_recovery_waits_for_manual_camera_start(self):
+        self.assertIsNone(self.recovery.tick(True, False, started=False))
+        self.assertEqual(self.recovery.phase, "IDLE")
+        self.assertIsNone(self.recovery.desired)
+        self.assertTrue(self.recovery.tick(True, False, started=True))
+        self.assertEqual(self.recovery.phase, "STARTING")
+
     def test_loss_restart_and_recovery(self):
         self.assertTrue(self.recovery.tick(True, False))
         self.assertTrue(self.recovery.tick(True, True))
