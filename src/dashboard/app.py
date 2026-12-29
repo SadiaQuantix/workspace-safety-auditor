@@ -1315,7 +1315,8 @@ def _live_camera_panel(camera):
         st.session_state.camera_fleet.observe(camera_id, bool(ctx.state.playing), stats)
         is_playing = bool(ctx.state.playing) and frame_state in {"FRESH", "REPEATED_FRAME"}
         previous_desired = recovery.desired
-        recovery.tick(auto_recover, is_playing, started=bool(ctx.state.playing))
+        recovery.camera_started = bool(ctx.state.playing)
+        recovery.tick(auto_recover, is_playing)
         if recovery.desired != previous_desired:
             st.rerun()
         if auto_recover:
