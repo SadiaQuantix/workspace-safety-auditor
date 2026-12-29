@@ -1,23 +1,84 @@
 # 🦺 Workspace Safety Auditor
 
-A Streamlit computer-vision prototype for reviewing potential personal protective equipment (PPE) observations in construction imagery. It combines a custom YOLO11n model, anonymous person tracks, browser camera previews and human review.
+**AI-powered PPE observation and workplace safety review dashboard**
 
-**Human review is required.** Predictions can miss PPE or produce false positives. This prototype is not a certified safety system.
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://workspace-safety-auditor-k8x3do5vwzckfrphhgcvra.streamlit.app/)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![YOLO](https://img.shields.io/badge/Model-Ultralytics%20YOLO11n-111F68)](https://docs.ultralytics.com/)
 
-## Features
+Workspace Safety Auditor is a computer-vision portfolio project that analyzes construction imagery for visible personal protective equipment (PPE), organizes potential observations into reviewable evidence, and provides dashboards for monitoring and reporting.
 
-- Analyze local images and recorded video, with annotated outputs and CSV downloads.
-- Monitor selected browser cameras in independent panels with a combined status view.
-- Track anonymous person boxes and associate explicitly detected PPE classes.
-- Review potential incidents, evidence, alert actions and worker profiles.
-- Explore filtered reports, review coverage and source summaries.
-- Queue new local changes for optional cloud sync and retry from the dashboard.
+> **Important:** This is a prototype decision-support tool, not a certified safety system. Model predictions are potential observations only. A qualified human reviewer must verify incidents before operational decisions are made.
 
-## Private accounts and data isolation
+## Live demo
 
-The hosted dashboard requires an individual Supabase Auth email/password account. Each signed-in account has its own local workspace, database rows and private evidence-storage folder. Row-level security restricts event, alert and evidence access to the authenticated owner. Do not configure a Supabase service-role/secret key as the app key.
+**[Open Workspace Safety Auditor](https://workspace-safety-auditor-k8x3do5vwzckfrphhgcvra.streamlit.app/)**
 
-Configure these values in Streamlit Secrets before deployment:
+The hosted dashboard requires an individual account. Use your own authorized account; do not share credentials or upload private employee/site footage to a public demo.
+
+## Main capabilities
+
+- **Image Detection** — analyze an image and inspect annotated PPE detections.
+- **Video Analysis** — process recorded video, review annotated output and export anonymous track observations.
+- **Live Monitoring** — preview browser cameras and view camera/inference health.
+- **Evidence Review** — inspect potential incidents and record human review decisions.
+- **Worker Registry** — maintain manually verified worker profiles.
+- **Alert Center** — filter alerts and track operator actions.
+- **Reports** — filter observations and export summaries.
+- **Private account workspaces** — isolate user-owned events, alerts and evidence through Supabase Auth, row-level security and private storage.
+
+## Technology
+
+| Layer | Tools |
+|---|---|
+| Dashboard | Streamlit |
+| Computer vision | Ultralytics YOLO11n, OpenCV |
+| Data processing | Python, Pandas, NumPy |
+| Visualization | Plotly |
+| Live camera transport | streamlit-webrtc / WebRTC |
+| Authentication and cloud data | Supabase Auth, Postgres, Storage |
+| Quality checks | pytest and project validation scripts |
+
+## Architecture at a glance
+
+1. The Streamlit dashboard accepts image, recorded-video and browser-camera inputs.
+2. YOLO inference produces bounding boxes, class labels and confidence scores.
+3. Anonymous person tracks associate visible PPE observations with detected people where the spatial match is sufficiently clear.
+4. Potential incidents are deduplicated during a continuous detection period and stored with evidence references.
+5. Reviewers classify observations in Evidence Review; reports summarize observations and review coverage.
+6. Optional cloud synchronization stores account-owned records and evidence under authenticated ownership rules.
+
+See [Architecture and behavior](docs/ARCHITECTURE.md) for component details and known constraints.
+
+## Run locally
+
+Requirements: Python 3.11 and a compatible environment.
+
+```bash
+python -m venv .venv
+```
+
+Windows PowerShell:
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Linux/macOS:
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies and start the dashboard:
+```bash
+python -m pip install -r requirements-dev.txt
+streamlit run src/dashboard/app.py
+```
+
+The dashboard expects the trained model at `models/best.pt` (or the configured local training-run path). Model weights and datasets are not included in this repository. Follow [Local deployment](docs/DEPLOYMENT.md) for additional setup notes.
+
+## Configuration
+
+For hosted cloud features, add the following values to Streamlit Secrets. Never commit credentials or secret keys to Git.
 
 ```toml
 SUPABASE_URL = "https://YOUR_PROJECT.supabase.co"
@@ -25,46 +86,48 @@ SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_OR_LEGACY_ANON_KEY"
 SUPABASE_BUCKET = "safety-evidence"
 ```
 
-New accounts can be created from the app's sign-up tab. If Supabase email confirmation is enabled, users must confirm their address before signing in. Historical events, alerts and evidence without a verified owner are intentionally kept unassigned and are not visible to newly registered accounts; they are not automatically transferred to the first account.
+Use the publishable/anon key only with correctly configured Supabase row-level security and storage policies. **Never use a service-role key in the client app.**
 
-## Run locally
+## Verification
 
-Use Python 3.11 and run from the project root.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-streamlit run src/dashboard/app.py
-```
-
-On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. The dashboard uses the trained model at `models/best.pt` when the local training-run model is unavailable.
-
-The browser camera requires a supported browser and camera permission. Separate physical feeds require distinct available devices. The optional standalone monitor runs with `python -m src.monitoring.webcam_monitor`.
-
-## Verify
-
+Run the repository checks:
 ```bash
 python scripts/run_checks.py
-python scripts/smoke_model.py --count 3
-python scripts/benchmark_pipeline.py --limit 20
 ```
 
-The last two commands require local validation images. The dataset is not included in a fresh clone.
+Additional local validation:
+```bash
+python scripts/smoke_model.py --count 3
+python scripts/benchmark_pipeline.py --limit 20
+python scripts/smoke_dashboard.py
+```
 
-## Documentation
+The model smoke test and pipeline benchmark require local validation images and model weights. Dashboard smoke testing does not verify a physical camera or browser WebRTC session.
+
+## Portfolio walkthrough
+
+A suggested presentation sequence is documented in [Portfolio demo](docs/DEMO.md). It covers image analysis, recorded-video review, live camera monitoring (when available), reports and limitations.
+
+**Screenshots and demo media:** No verified application screenshots or demo video are currently stored in this repository. Add only genuine captures from the running application, with personal data and credentials removed. See the demo guide before recording.
+
+## Limitations and responsible use
+
+- Predictions may miss PPE or produce false positives; lighting, occlusion, camera angle and distance affect results.
+- Human review is required. The system does not independently establish a confirmed safety violation.
+- Person tracking is anonymous and can change after occlusion or ambiguous crossings.
+- Browser camera availability depends on browser permissions, network conditions and the user's device.
+- Simulated tests and dashboard smoke tests do not replace physical camera, site or field acceptance testing.
+- Independent, representative site footage and labels are needed to measure real-world performance.
+
+See [Field evaluation](docs/FIELD_EVALUATION.md) for an evaluation procedure. The training dataset is not redistributed here; review the applicable dataset and [Ultralytics licensing terms](https://docs.ultralytics.com/) before reuse.
+
+## Repository documentation
 
 - [Architecture and behavior](docs/ARCHITECTURE.md)
 - [Local deployment](docs/DEPLOYMENT.md)
-- [Portfolio demo](docs/DEMO.md)
-- [Field evaluation](docs/FIELD_EVALUATION.md)
-
-## Data and limitations
-
-Generated evidence, worker records, evaluation reports and training data remain outside the source package. A fresh installation starts without historical observations. Browser restart requests and audio playback depend on browser behavior. Anonymous track IDs can change after occlusion. The optional threshold candidates require independent validation.
-
-The model was trained on the construction PPE dataset using Ultralytics YOLO11n. The dataset is not redistributed here. Review the applicable dataset and [Ultralytics](https://docs.ultralytics.com/) licensing terms before reuse.
+- [Portfolio demo walkthrough](docs/DEMO.md)
+- [Field evaluation procedure](docs/FIELD_EVALUATION.md)
 
 ## Author
 
-**SadiaQuantix** · [GitHub](https://github.com/SadiaQuantix)
+**SadiaQuantix** · [GitHub profile](https://github.com/SadiaQuantix)
