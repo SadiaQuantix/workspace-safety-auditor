@@ -1420,7 +1420,8 @@ def _live_camera_panel(camera):
     )
     st.caption(
         "A warning is shown whenever a missing-PPE class is detected. "
-        "The 15-second cooldown limits duplicate event/evidence creation only. "
+        "Live event logging creates one record per violation category per camera incident; "
+        "a new record is allowed after that category has been absent for 60 seconds. "
         "Events remain UNVERIFIED until a human reviewer decides."
     )
     st.warning(
