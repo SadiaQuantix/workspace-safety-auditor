@@ -11,3 +11,4 @@ plotly==7.2.0
 Pillow==13.0.0
 supabase>=2.15,<3
 streamlit-webrtc==0.75.1
+imageio-ffmpeg>=0.5.1,<1
