@@ -1,5 +1,11 @@
 # IP CCTV and NVR/DVR integration plan
 
+## Current implementation status (2026-12-29)
+
+- Added `src/monitoring/rtsp_config.py` for RTSP/RTSPS URL validation and credential-redacted display values.
+- Added `tests/test_rtsp_config.py` with six focused unit tests.
+- This is configuration/security groundwork only. There is not yet a running relay, hosted media gateway, CCTV viewer, or RTSP-to-inference connection. Do not advertise IP CCTV/NVR as available until those phases are implemented and verified.
+
 ## Goal
 
 Extend Live Monitoring without removing the existing Browser Webcam workflow. Support:
