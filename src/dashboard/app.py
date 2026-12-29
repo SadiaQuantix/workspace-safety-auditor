@@ -1202,7 +1202,7 @@ def _live_camera_panel(camera):
                 st.warning(f"Candidate thresholds could not be loaded: {exc}")
     st.caption("Automatic sound alerts are enabled for new PPE incidents; browser autoplay permission may be required.")
     auto_recover = st.checkbox("Keep this camera running with bounded restart attempts",
-                               value=False, key=f"{prefix}_auto_recover")
+                               value=True, key=f"{prefix}_auto_recover")
     retry_seconds, max_attempts = 3, 5
     if auto_recover:
         retry_seconds = st.number_input("Restart delay (seconds)", min_value=1, max_value=60,
@@ -1260,6 +1260,8 @@ def _live_camera_panel(camera):
         video_processor_factory=lambda: LivePPEProcessor(
             model_path=str(MODEL_PATH),
             project_root=str(ROOT),
+            evidence_dir=str(EVIDENCE_DIR),
+            max_inference_fps=2.0,
             confidence=confidence,
             image_size=image_size,
             process_every_n_frames=process_rate,
@@ -1275,7 +1277,7 @@ def _live_camera_panel(camera):
             "audio": False,
         },
         desired_playing_state=recovery.desired,
-        media_toggle_controls=not auto_recover,
+        media_toggle_controls=True,
         async_processing=True,
     )
 
