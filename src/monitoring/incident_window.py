@@ -41,3 +41,16 @@ class IncidentWindow:
 
     def mark_saved(self, key, now):
         self._seen[key] = now
+
+def camera_incident_observations(observations):
+    """Collapse track-ID churn into one active incident per PPE class per camera.
+
+    The annotated evidence frame still contains all visible detections. This prevents
+    unstable anonymous track IDs from creating repeated records for the same ongoing
+    camera-level violation.
+    """
+    grouped = {}
+    for (_, label), score in observations.items():
+        key = (None, str(label))
+        grouped[key] = max(float(score), grouped.get(key, 0.0))
+    return grouped
