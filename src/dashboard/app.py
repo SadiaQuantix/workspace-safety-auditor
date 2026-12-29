@@ -794,121 +794,219 @@ def image_detection_page():
 # --------------------------------------------------
 
 def video_analysis_page():
+    import hashlib
+    import subprocess
+
     st.header("Video PPE Analysis")
     st.write("Upload a recorded video to analyze PPE detections frame by frame.")
     uploaded_video = st.file_uploader("Upload video", type=["mp4", "avi", "mov"], key="video_upload")
     confidence = st.slider("Detection confidence", 0.10, 0.90, 0.50, 0.05, key="video_confidence")
     if uploaded_video is None:
+        st.session_state.pop("video_analysis_result", None)
         st.info("Upload a video to begin analysis.")
         return
+
+    upload_id = hashlib.sha256(uploaded_video.getbuffer()).hexdigest()[:16]
+    if st.session_state.get("video_analysis_result", {}).get("upload_id") != upload_id:
+        st.session_state.pop("video_analysis_result", None)
+
     st.video(uploaded_video)
-    if not st.button("Analyze Video", key="run_video"):
-        return
+    if st.button("Analyze Video", key="run_video"):
+        VIDEO_OUTPUT.mkdir(parents=True, exist_ok=True)
+        extension = Path(uploaded_video.name).suffix.lower()
+        if extension not in {".mp4", ".avi", ".mov"}:
+            st.error("Unsupported video format. Please upload an MP4, AVI, or MOV file.")
+            return
+        run_id = uuid.uuid4().hex
+        input_path = VIDEO_OUTPUT / f"input_{run_id}{extension}"
+        raw_output_path = VIDEO_OUTPUT / f"annotated_raw_{run_id}.mp4"
+        output_path = VIDEO_OUTPUT / f"annotated_{run_id}.mp4"
+        csv_path = VIDEO_OUTPUT / f"video_violations_{run_id}.csv"
+        tracks_path = VIDEO_OUTPUT / f"person_tracks_{run_id}.csv"
+        input_path.write_bytes(uploaded_video.getbuffer())
+        capture = cv2.VideoCapture(str(input_path))
+        if not capture.isOpened():
+            st.error("Could not open uploaded video.")
+            return
 
-    VIDEO_OUTPUT.mkdir(parents=True, exist_ok=True)
-    extension = Path(uploaded_video.name).suffix.lower()
-    if extension not in {".mp4", ".avi", ".mov"}:
-        st.error("Unsupported video format. Please upload an MP4, AVI, or MOV file.")
-        return
-    input_path = VIDEO_OUTPUT / f"uploaded_input_video{extension}"
-    input_path.write_bytes(uploaded_video.getbuffer())
-    capture = cv2.VideoCapture(str(input_path))
-    if not capture.isOpened():
-        st.error("Could not open uploaded video.")
-        return
+        fps = capture.get(cv2.CAP_PROP_FPS)
+        width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        total_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+        if fps <= 0 or width <= 0 or height <= 0:
+            capture.release()
+            st.error("Invalid video properties.")
+            return
 
-    fps = capture.get(cv2.CAP_PROP_FPS)
-    width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
-    height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    total_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-    if fps <= 0 or width <= 0 or height <= 0:
-        capture.release()
-        st.error("Invalid video properties.")
-        return
+        tracker = PersonTracker()
+        incidents = IncidentWindow(clear_seconds=60)
+        writer = cv2.VideoWriter(
+            str(raw_output_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height)
+        )
+        if not writer.isOpened():
+            capture.release()
+            st.error("Could not create output video.")
+            return
 
-    output_path = VIDEO_OUTPUT / "annotated_output.mp4"
-    csv_path = VIDEO_OUTPUT / "video_violations.csv"
-    tracks_path = VIDEO_OUTPUT / f"person_tracks_{uuid.uuid4().hex}.csv"
-    tracker = PersonTracker()
-    incidents = IncidentWindow(clear_seconds=60)
-    writer = cv2.VideoWriter(str(output_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
-    if not writer.isOpened():
-        capture.release()
-        st.error("Could not create output video.")
-        return
-
-    model = load_model()
-    frame_count = detection_count = violation_count = total_events = 0
-    category_counts = {}
-    sync_errors = []
-    progress = st.progress(0)
-    status = st.empty()
-    try:
-        with csv_path.open("w", newline="", encoding="utf-8") as file, tracks_path.open(
-            "x", newline="", encoding="utf-8"
-        ) as track_file:
-            csv_writer = csv.writer(file)
-            track_writer = csv.writer(track_file)
-            track_writer.writerow(TRACK_COLUMNS)
-            csv_writer.writerow(["frame", "timestamp_seconds", "violation_type", "confidence", "review_status"])
-            while True:
-                success, frame = capture.read()
-                if not success:
-                    break
-                frame_count += 1
-                results = model.predict(source=frame, imgsz=640, conf=confidence, device="cpu", verbose=False)[0]
-                annotated = results.plot()
-                tracks = tracker.update(person_boxes(results, model.names),
-                                        ppe_boxes(results, model.names, VIOLATION_CLASSES))
-                draw_tracks(annotated, tracks)
-                track_writer.writerows(track_rows(tracks, frame_count, (frame_count - 1) / fps))
-                detection_count += len(results.boxes)
-                for box in results.boxes:
-                    class_id = int(box.cls[0].item())
-                    class_name = model.names[class_id]
-                    score = float(box.conf[0].item())
-                    if class_name in VIOLATION_CLASSES:
-                        violation_count += 1
-                        category_counts[class_name] = category_counts.get(class_name, 0) + 1
-                        csv_writer.writerow([frame_count, round((frame_count - 1) / fps, 2), class_name, round(score, 4), "UNVERIFIED"])
-                seconds = (frame_count - 1) / fps
-                observations = incident_observations(tracks, tracker.unassigned_ppe, VIOLATION_CLASSES)
-                for key in incidents.candidates(observations, seconds):
-                    created, errors = _record_detection_events(
-                        results, model, annotated, "video", uploaded_video.name, seconds,
-                        incident_items={key: observations[key]},
+        model = load_model()
+        frame_count = detection_count = violation_count = total_events = 0
+        category_counts = {}
+        sync_errors = []
+        progress = st.progress(0)
+        status = st.empty()
+        try:
+            with csv_path.open("w", newline="", encoding="utf-8") as file, tracks_path.open(
+                "x", newline="", encoding="utf-8"
+            ) as track_file:
+                csv_writer = csv.writer(file)
+                track_writer = csv.writer(track_file)
+                track_writer.writerow(TRACK_COLUMNS)
+                csv_writer.writerow(["frame", "timestamp_seconds", "violation_type", "confidence", "review_status"])
+                while True:
+                    success, frame = capture.read()
+                    if not success:
+                        break
+                    frame_count += 1
+                    results = model.predict(
+                        source=frame, imgsz=640, conf=confidence, device="cpu", verbose=False
+                    )[0]
+                    annotated = results.plot()
+                    tracks = tracker.update(
+                        person_boxes(results, model.names),
+                        ppe_boxes(results, model.names, VIOLATION_CLASSES),
                     )
-                    if created:
-                        incidents.mark_saved(key, seconds)
-                    total_events += created
-                    sync_errors.extend(errors)
-                writer.write(annotated)
-                if frame_count % 5 == 0 or frame_count == total_frames:
-                    progress.progress(min(frame_count / total_frames, 1.0) if total_frames > 0 else 0)
-                    status.write(f"Processed {frame_count} frames")
-    finally:
-        capture.release()
-        writer.release()
+                    draw_tracks(annotated, tracks)
+                    track_writer.writerows(track_rows(tracks, frame_count, (frame_count - 1) / fps))
+                    detection_count += len(results.boxes)
+                    for box in results.boxes:
+                        class_id = int(box.cls[0].item())
+                        class_name = model.names[class_id]
+                        score = float(box.conf[0].item())
+                        if class_name in VIOLATION_CLASSES:
+                            violation_count += 1
+                            category_counts[class_name] = category_counts.get(class_name, 0) + 1
+                            csv_writer.writerow([
+                                frame_count, round((frame_count - 1) / fps, 2),
+                                class_name, round(score, 4), "UNVERIFIED"
+                            ])
+                    seconds = (frame_count - 1) / fps
+                    observations = incident_observations(
+                        tracks, tracker.unassigned_ppe, VIOLATION_CLASSES
+                    )
+                    for key in incidents.candidates(observations, seconds):
+                        created, errors = _record_detection_events(
+                            results, model, annotated, "video", uploaded_video.name, seconds,
+                            incident_items={key: observations[key]},
+                        )
+                        if created:
+                            incidents.mark_saved(key, seconds)
+                        total_events += created
+                        sync_errors.extend(errors)
+                    writer.write(annotated)
+                    if frame_count % 5 == 0 or frame_count == total_frames:
+                        progress.progress(
+                            min(frame_count / total_frames, 1.0) if total_frames > 0 else 0
+                        )
+                        status.write(f"Processed {frame_count} frames")
+        finally:
+            capture.release()
+            writer.release()
 
+        if frame_count == 0 or not raw_output_path.is_file() or raw_output_path.stat().st_size == 0:
+            st.error("Video analysis ended without producing an annotated video.")
+            return
+
+        # Streamlit browsers reliably play H.264 MP4; OpenCV's mp4v output is not
+        # consistently supported by browsers, so transcode before displaying it.
+        playback_note = None
+        try:
+            import imageio_ffmpeg
+
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            command = [
+                ffmpeg, "-y", "-i", str(raw_output_path), "-an",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+                "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output_path),
+            ]
+            converted = subprocess.run(
+                command, capture_output=True, text=True, timeout=240, check=False
+            )
+            if converted.returncode != 0 or not output_path.is_file() or output_path.stat().st_size == 0:
+                detail = (converted.stderr or "FFmpeg conversion failed")[-700:]
+                raise RuntimeError(detail)
+            raw_output_path.unlink(missing_ok=True)
+        except Exception as exc:
+            playback_note = (
+                "Browser-compatible H.264 conversion was unavailable. "
+                f"The original MP4 is available to download; playback may depend on browser codec support. {str(exc)[:240]}"
+            )
+            output_path = raw_output_path
+
+        st.session_state["video_analysis_result"] = {
+            "upload_id": upload_id,
+            "output_path": str(output_path),
+            "csv_path": str(csv_path),
+            "tracks_path": str(tracks_path),
+            "frame_count": frame_count,
+            "detection_count": detection_count,
+            "violation_count": violation_count,
+            "total_events": total_events,
+            "category_counts": category_counts,
+            "sync_errors": sync_errors,
+            "playback_note": playback_note,
+            "source_name": uploaded_video.name,
+        }
+
+    result = st.session_state.get("video_analysis_result")
+    if not result or result.get("upload_id") != upload_id:
+        return
+
+    output_path = Path(result["output_path"])
+    csv_path = Path(result["csv_path"])
+    tracks_path = Path(result["tracks_path"])
     st.success("Video analysis completed!")
     col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Frames Processed", frame_count)
-    col2.metric("Total Detections", detection_count)
-    col3.metric("Potential Violations", violation_count)
-    col4.metric("Events Logged", total_events)
-    if category_counts:
+    col1.metric("Frames Processed", result["frame_count"])
+    col2.metric("Total Detections", result["detection_count"])
+    col3.metric("Potential Violations", result["violation_count"])
+    col4.metric("Events Logged", result["total_events"])
+    if result["category_counts"]:
         st.write("**Violation categories:**")
-        st.json(category_counts)
+        st.json(result["category_counts"])
     else:
         st.info("No potential PPE violations detected.")
-    _show_sync_result(total_events, sync_errors)
+    _show_sync_result(result["total_events"], result["sync_errors"])
     st.subheader("Annotated Output Video")
-    st.video(str(output_path))
-    with csv_path.open("rb") as file:
-        st.download_button("Download Violation CSV", data=file.read(), file_name="video_violations.csv", mime="text/csv")
-    with tracks_path.open("rb") as file:
-        st.download_button("Download Anonymous Person Tracks", data=file.read(), file_name=tracks_path.name,
-                           mime="text/csv")
+    if output_path.is_file() and output_path.stat().st_size > 0:
+        st.video(output_path.read_bytes(), format="video/mp4")
+        with output_path.open("rb") as file:
+            st.download_button(
+                "Download Annotated Output Video", data=file.read(),
+                file_name="annotated_output.mp4", mime="video/mp4",
+                key=f"download_annotated_{result['upload_id']}",
+            )
+    else:
+        st.error("Annotated output video file is missing. Please run the analysis again.")
+    if result["playback_note"]:
+        st.warning(result["playback_note"])
+    if csv_path.is_file():
+        with csv_path.open("rb") as file:
+            st.download_button(
+                "Download Violation CSV", data=file.read(),
+                file_name="video_violations.csv", mime="text/csv",
+                key=f"download_video_csv_{result['upload_id']}",
+            )
+    if tracks_path.is_file():
+        with tracks_path.open("rb") as file:
+            st.download_button(
+                "Download Anonymous Person Tracks", data=file.read(),
+                file_name="person_tracks.csv", mime="text/csv",
+                key=f"download_video_tracks_{result['upload_id']}",
+            )
+    st.caption(
+        "This analyzed video is stored in your account's isolated temporary workspace. "
+        "It is not published as a public link; other signed-in accounts cannot browse this file."
+    )
 
 
 # --------------------------------------------------
