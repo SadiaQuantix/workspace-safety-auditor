@@ -8,7 +8,7 @@ from threading import RLock
 from uuid import uuid4
 
 _WRITE_LOCK = RLock()
-DEFAULT_SETTINGS = {"confidence": 0.35, "image_size": 640, "frame_stride": 2}
+DEFAULT_SETTINGS = {"confidence": 0.35, "image_size": 512, "frame_stride": 3}
 
 
 def _default_camera():
