@@ -1042,7 +1042,14 @@ def _webrtc_rtc_configuration():
         turn_key_id = str(st.secrets.get("TURN_KEY_ID", "")).strip()
         turn_api_token = str(st.secrets.get("TURN_KEY_API_TOKEN", "")).strip()
         if turn_key_id and turn_api_token:
-            return {"iceServers": _cloudflare_turn_ice_servers(turn_key_id, turn_api_token)}
+            # Force the browser to use the authenticated TURN relay. Merely
+            # listing TURN beside STUN does not guarantee the selected path
+            # will use the relay; a direct ICE path can still be unstable on
+            # restrictive client networks.
+            return {
+                "iceServers": _cloudflare_turn_ice_servers(turn_key_id, turn_api_token),
+                "iceTransportPolicy": "relay",
+            }
     except Exception as exc:
         st.warning(f"TURN relay credentials could not be loaded; using STUN fallback. {str(exc)[:180]}")
 
@@ -1061,6 +1068,9 @@ def _webrtc_rtc_configuration():
             "username": str(turn_username),
             "credential": str(turn_credential),
         })
+        # Prefer relay-only transport when authenticated TURN is configured.
+        # This prevents WebRTC from silently selecting a fragile direct path.
+        return {"iceServers": ice_servers, "iceTransportPolicy": "relay"}
     return {"iceServers": ice_servers}
 
 
