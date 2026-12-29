@@ -21,6 +21,8 @@ class BrowserRecovery:
         self.deadline = None
 
     def tick(self, enabled, healthy, started=None):
+        if started is None:
+            started = getattr(self, "camera_started", None)
         now = self.clock()
         if not enabled:
             self.phase, self.desired, self.attempts, self.deadline = "IDLE", None, 0, None
