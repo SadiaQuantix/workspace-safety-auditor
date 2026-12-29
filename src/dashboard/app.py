@@ -1221,21 +1221,11 @@ def _live_camera_panel(camera):
             except (ValueError, KeyError, OSError, TypeError) as exc:
                 st.warning(f"Candidate thresholds could not be loaded: {exc}")
     st.caption("Automatic sound alerts are enabled for new PPE incidents; browser autoplay permission may be required.")
-    auto_recover = st.checkbox("Keep this camera running with bounded restart attempts",
-                               value=False, key=f"{prefix}_auto_recover_v2")
-    retry_seconds, max_attempts = 3, 5
-    if auto_recover:
-        retry_seconds = st.number_input("Restart delay (seconds)", min_value=1, max_value=60,
-                                        value=3, key=f"{prefix}_retry_seconds")
-        max_attempts = st.number_input("Maximum attempts", min_value=1, max_value=20,
-                                       value=5, key=f"{prefix}_max_attempts")
-        st.caption("Uncheck to stop automatic restarts. Browser permission is still required.")
-    recovery_key = f"{prefix}_recovery"
-    if recovery_key not in st.session_state:
-        st.session_state[recovery_key] = BrowserRecovery()
-    recovery = st.session_state[recovery_key]
-    recovery.retry_interval = float(retry_seconds)
-    recovery.max_attempts = int(max_attempts)
+    st.info(
+        "Browser camera startup requires the Start button and browser permission. "
+        "Automatic browser restart is temporarily disabled because the browser may "
+        "block programmatic camera starts; manual Start/Stop remains available."
+    )
     # Employee identity is manually assigned from the verified local registry.
     # No face recognition or automatic identity matching is performed.
     registry_file = USER_DATA_DIR / "private_workers" / "worker_registry.csv"
@@ -1293,7 +1283,7 @@ def _live_camera_panel(camera):
             "video": {"deviceId": {"exact": camera["device_id"]}} if camera.get("device_id") else True,
             "audio": False,
         },
-        desired_playing_state=recovery.desired,
+        desired_playing_state=None,
         media_toggle_controls=True,
         async_processing=True,
     )
@@ -1308,21 +1298,10 @@ def _live_camera_panel(camera):
         tracker = st.session_state.camera_health_tracker
         processor = ctx.video_processor
         stats = processor.snapshot() if processor is not None else {}
-        st.session_state[f"{prefix}_keep_alive"] = bool(ctx.state.playing) or (
-            auto_recover and recovery.phase not in {"IDLE", "EXHAUSTED"}
-        )
+        st.session_state[f"{prefix}_keep_alive"] = bool(ctx.state.playing)
         frame_state = stats.get("frame_health", {}).get("state", "WAITING")
         st.session_state.camera_fleet.observe(camera_id, bool(ctx.state.playing), stats)
         is_playing = bool(ctx.state.playing) and frame_state in {"FRESH", "REPEATED_FRAME"}
-        previous_desired = recovery.desired
-        recovery.camera_started = bool(ctx.state.playing)
-        recovery.tick(auto_recover, is_playing)
-        if recovery.desired != previous_desired:
-            st.rerun()
-        if auto_recover:
-            st.caption(f"Automatic recovery: {recovery.phase} · attempts {recovery.attempts}/{recovery.max_attempts}")
-            if recovery.phase == "EXHAUSTED":
-                st.warning("Restart attempts exhausted. Uncheck and recheck to try again.")
         transition = tracker.update(camera_id, camera_name, is_playing)
 
         if transition and transition.transition == "DISCONNECTED":
@@ -1338,7 +1317,7 @@ def _live_camera_panel(camera):
                         transition.related_alert_id,
                         "RESOLVED",
                         "System",
-                        "Camera stream reconnected automatically.",
+                        "Camera stream reconnected.",
                     )
                     if sync_error:
                         st.warning(sync_error)
