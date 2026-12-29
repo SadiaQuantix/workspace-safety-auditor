@@ -45,6 +45,84 @@ if not MODEL_PATH.is_file():
 
 # Authentication runs before any user data is read or written.
 st.set_page_config(page_title="Workspace Safety Auditor", page_icon="🦺", layout="wide")
+
+# WORKSPACE_SAFETY_THEME_V1
+st.markdown(
+    """
+    <style>
+    :root {
+        --safety-ink: #172b4d;
+        --safety-muted: #66758a;
+        --safety-blue: #2563eb;
+        --safety-teal: #0f766e;
+        --safety-surface: #ffffff;
+        --safety-canvas: #f4f7fb;
+        --safety-border: #e3eaf2;
+    }
+    .stApp { background: var(--safety-canvas); color: var(--safety-ink); }
+    [data-testid="stHeader"] { background: rgba(244,247,251,.92); }
+    [data-testid="stMainBlockContainer"] { padding-top: 1.6rem; padding-bottom: 2.5rem; }
+    h1, h2, h3 { color: var(--safety-ink); letter-spacing: -0.025em; }
+    h1 { font-weight: 750; }
+    [data-testid="stCaptionContainer"] p { color: var(--safety-muted); }
+    [data-testid="stSidebar"] {
+        background: #14243a;
+        border-right: 1px solid #263b56;
+    }
+    [data-testid="stSidebar"] * { color: #e8eef7; }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #c4d0df; }
+    [data-testid="stTabs"] [data-baseweb="tab-list"] {
+        gap: .35rem; border-bottom: 1px solid var(--safety-border);
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+        color: #52647b; font-weight: 650; border-radius: 10px 10px 0 0;
+        padding: .72rem .9rem; transition: background .15s ease, color .15s ease;
+    }
+    [data-testid="stTabs"] button[role="tab"]:hover { color: var(--safety-blue); background: #eaf1fb; }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+        color: var(--safety-blue); background: #eaf1fb;
+        border-bottom: 3px solid var(--safety-blue);
+    }
+    [data-testid="stMetric"] {
+        background: var(--safety-surface); border: 1px solid var(--safety-border);
+        border-radius: 14px; padding: 1rem 1.1rem;
+        box-shadow: 0 2px 8px rgba(25,45,75,.045);
+    }
+    [data-testid="stMetricLabel"] { color: var(--safety-muted); font-weight: 600; }
+    [data-testid="stMetricValue"] { color: var(--safety-ink); font-weight: 750; }
+    [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {
+        border-radius: 9px; font-weight: 650; transition: all .15s ease;
+    }
+    [data-testid="stButton"] button[kind="primary"] {
+        background: var(--safety-blue); border-color: var(--safety-blue);
+    }
+    [data-testid="stButton"] button[kind="primary"]:hover {
+        background: #1d4ed8; border-color: #1d4ed8;
+    }
+    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
+        border-radius: 9px;
+    }
+    [data-testid="stAlert"] { border-radius: 11px; border-width: 1px; }
+    [data-testid="stAlert"][kind="error"] { border-left: 4px solid #dc2626; }
+    [data-testid="stAlert"][kind="warning"] { border-left: 4px solid #d97706; }
+    [data-testid="stAlert"][kind="success"] { border-left: 4px solid #16a34a; }
+    [data-testid="stAlert"][kind="info"] { border-left: 4px solid var(--safety-blue); }
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+        border: 1px solid var(--safety-border); border-radius: 12px; overflow: hidden;
+    }
+    hr { border-color: var(--safety-border); }
+    @media (max-width: 768px) {
+        [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
+        [data-testid="stTabs"] [data-baseweb="tab-list"] { gap: .1rem; }
+        [data-testid="stTabs"] button[role="tab"] { padding: .55rem .5rem; font-size: .82rem; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 USER_ID = user_auth.auth_gate()
 USER_DATA_DIR = ROOT / "outputs" / "user_data" / USER_ID
 USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
