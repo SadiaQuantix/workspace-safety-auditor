@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 import re
 
 
-_CONTROL_CHARS = re.compile(r"[\\x00-\\x1f\\x7f]")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 
 
 @dataclass(frozen=True)
