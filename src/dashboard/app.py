@@ -1202,7 +1202,7 @@ def _live_camera_panel(camera):
                 st.warning(f"Candidate thresholds could not be loaded: {exc}")
     st.caption("Automatic sound alerts are enabled for new PPE incidents; browser autoplay permission may be required.")
     auto_recover = st.checkbox("Keep this camera running with bounded restart attempts",
-                               value=True, key=f"{prefix}_auto_recover")
+                               value=True, key=f"{prefix}_auto_recover_v2")
     retry_seconds, max_attempts = 3, 5
     if auto_recover:
         retry_seconds = st.number_input("Restart delay (seconds)", min_value=1, max_value=60,
