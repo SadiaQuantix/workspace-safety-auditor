@@ -21,8 +21,12 @@ class FrameFreshness:
         """Record every incoming frame, including frames skipped by inference."""
         # Hash a small spatial sample rather than copying every full-resolution frame.
         # Frame arrival is still tracked for every frame; this keeps health checks cheap.
-        sample = image[::8, ::8]
-        digest = blake2b(sample.tobytes(), digest_size=16).digest()
+        if hasattr(image, "tobytes") and not hasattr(image, "shape"):
+            payload = image.tobytes()
+        else:
+            sample = image[::8, ::8]
+            payload = sample.tobytes()
+        digest = blake2b(payload, digest_size=16).digest()
         with self._lock:
             now = self._clock()
             if digest != self._digest:
