@@ -36,6 +36,7 @@ from monitoring.camera_recovery import BrowserRecovery
 from monitoring.evidence_naming import build_evidence_filename
 from storage import supabase_store, user_auth
 from storage import camera_registry_store
+from storage import camera_live_store
 from storage.sync_queue import SyncQueue
 from monitoring.live_camera import LivePPEProcessor
 from monitoring.local_rtsp_monitor import LocalRTSPMonitor
@@ -1358,8 +1359,65 @@ def _local_rtsp_panel():
 
     local_rtsp_live_view()
 
+def _remote_cctv_feed_panel():
+    """Show owner-private site-agent preview frames in the hosted dashboard."""
+    st.subheader("Remote CCTV — My Connected Sites")
+    st.caption(
+        "Site agents publish owner-private annotated JPEG previews over outbound HTTPS. "
+        "This is a low-rate near-live preview, not continuous video/audio."
+    )
+
+    @st.fragment(run_every="3s")
+    def _refresh_remote_frames():
+        try:
+            items = camera_live_store.list_live_cameras()
+        except Exception as exc:
+            st.warning(f"Remote CCTV status is unavailable: {str(exc)[:180]}")
+            return
+        if not items:
+            st.info("No remote site agent is publishing yet. Register a camera, then start its site agent.")
+            return
+        for item in items:
+            camera = next(
+                (p for p in camera_registry_store.list_cameras() if p["id"] == item["camera_id"]),
+                None,
+            )
+            if camera is None:
+                continue
+            try:
+                seen = datetime.fromisoformat(str(item["last_seen_at"]).replace("Z", "+00:00"))
+                age = (datetime.now(timezone.utc) - seen).total_seconds()
+            except Exception:
+                age = 999999
+            online = item.get("status") == "online" and age <= 20
+            with st.container(border=True):
+                left, right = st.columns([3, 1])
+                left.markdown(f"**{camera['name']}** · {camera.get('site_label') or 'Site not labelled'}")
+                right.metric("Agent", "ONLINE" if online else "OFFLINE")
+                if online:
+                    try:
+                        signed_url = camera_live_store.signed_frame_url(item["object_path"])
+                        if signed_url:
+                            st.image(signed_url, caption=f"Latest PPE frame · updated {int(age)} seconds ago", use_container_width=True)
+                        else:
+                            st.warning("No preview image is available yet.")
+                    except Exception as exc:
+                        st.warning(f"Preview could not be loaded: {str(exc)[:160]}")
+                else:
+                    st.caption("No recent frame received. Check that the site agent and camera PC are running.")
+                violations = item.get("active_violations") or []
+                if violations:
+                    st.error("Active PPE alerts: " + ", ".join(str(v).replace("_", " ") for v in violations))
+                else:
+                    st.success("No active PPE violations reported in the latest frame.")
+                st.caption(f"Published frames: {item.get('frames_published', 0)}")
+
+    _refresh_remote_frames()
+
+
 def live_monitoring_page():
     st.header("Live Camera Monitoring")
+    _remote_cctv_feed_panel()
     _local_rtsp_panel()
     registry = USER_DATA_DIR / "cameras" / "browser_cameras.json"
     try:
