@@ -114,6 +114,7 @@ def sign_out() -> None:
         except Exception:
             pass
     st.session_state.pop("local_rtsp_camera_name", None)
+    st.session_state.pop("local_rtsp_profile_id", None)
     client = st.session_state.get("_user_supabase_client")
     if client is not None:
         try:
