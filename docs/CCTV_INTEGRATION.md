@@ -1,51 +1,74 @@
 # IP CCTV and NVR/DVR integration
 
+## Multi-account camera registry
+
+Each signed-in account now has its own cloud camera-profile registry in
+Supabase (public.camera_devices). Row Level Security scopes SELECT, INSERT,
+UPDATE and DELETE to auth.uid(). Profiles contain only non-secret metadata:
+camera name, site label, device type, protocol, host/IP and optional NVR
+channel label. The full RTSP URL, username and password are deliberately never
+stored in the registry.
+
+In Live Monitoring, users can register multiple camera/NVR profiles, enable or
+disable them, delete their own profiles, and select a saved profile to start a
+local stream. The RTSP URL is entered as a password field and kept only in the
+active Streamlit session. The entered host and protocol are checked against
+the selected profile before starting.
+
+The existing Browser Webcam flow remains available. Camera profiles and
+detection/evidence data are isolated per authenticated account by Supabase RLS
+and private Storage policies.
+
 ## Current implementation status (2026-12-30)
 
-The repository now contains an **opt-in, site-local RTSP-to-dashboard path**:
+The repository contains an opt-in, site-local RTSP-to-dashboard path:
 
-- `src/monitoring/rtsp_config.py`: RTSP/RTSPS validation and redacted display values.
-- `src/monitoring/rtsp_relay.py`: local RTSP capture with bounded reconnect.
-- `src/monitoring/local_rtsp_monitor.py`: passes local RTSP frames through the existing `LivePPEProcessor`, preserving incident suppression, evidence generation and event output.
-- `src/dashboard/app.py`: an optional **IP Camera / NVR / DVR (local RTSP)** panel in Live Monitoring. It is enabled only when `WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP=1`.
-- `scripts/run_cctv_remote_free.ps1`: starts the local app and a free Cloudflare Quick Tunnel for remote browser access.
-- `tests/test_local_rtsp_monitor.py`: tests frame routing, disconnected streams and URL rejection.
+- src/monitoring/rtsp_config.py: RTSP/RTSPS validation and redacted display values.
+- src/monitoring/rtsp_relay.py: local RTSP capture with bounded reconnect.
+- src/monitoring/local_rtsp_monitor.py: passes local RTSP frames through the existing LivePPEProcessor.
+- src/storage/camera_registry_store.py: authenticated per-account camera profile CRUD; credentials are excluded.
+- src/dashboard/app.py: private camera registry and local RTSP connection UI, enabled with WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP=1.
+- supabase/migrations/20261230133000_user_owned_cctv_camera_registry.sql: camera table and owner-only RLS policies.
+- scripts/run_cctv_remote_free.ps1: starts the local app and attempts a free Cloudflare Quick Tunnel.
 
-This is not a hosted RTSP receiver. The local Streamlit process must run on a Windows PC that can reach the camera/NVR over its LAN. The existing Streamlit Community Cloud deployment cannot directly connect to a private home/shop camera network.
+## Important deployment boundary
 
-## How the free deployment path works
+This is a multi-account metadata and data-isolation foundation, not yet a
+fully hosted multi-site CCTV relay service. The local Streamlit process must
+run on a PC that can reach the selected camera's LAN. Each signed-in browser
+session has one active local RTSP stream at a time; each account can save
+multiple camera profiles. Users at different physical sites still need their
+own site-side agent/relay and a secure authenticated media/control channel.
+The existing Streamlit Community Cloud app cannot directly reach arbitrary
+users' private home/shop/factory camera networks.
 
-1. The Windows PC stays powered on and connected to the same LAN as the IP camera/NVR.
-2. Run the local Streamlit app with the opt-in RTSP panel enabled.
-3. The PowerShell launcher starts a Cloudflare Quick Tunnel. It provides a temporary HTTPS URL without buying a domain or VPS.
-4. Sign in through the application's existing authentication. Do not share the temporary URL publicly.
-5. In Live Monitoring, enter the camera's RTSP URL (for an NVR, use a channel-specific RTSP URL) and start monitoring.
-6. The local process reads the camera stream, runs the existing YOLO PPE detector, and sends generated events/evidence through the existing save pipeline.
+## Free local deployment path
 
-The camera URL is accepted as a password-style field and is held in the current Streamlit session only; it is not written to the camera registry or printed in logs. Stop the stream when finished. Do not paste camera credentials into chat or public issues.
+1. Keep the Windows PC powered on and connected to the same LAN as the camera/NVR.
+2. Start the local dashboard with WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP=1.
+3. A free Cloudflare Quick Tunnel can provide temporary HTTPS access if its POST
+   endpoint is reachable. Quick Tunnel URLs are temporary and have no uptime
+   guarantee.
+4. Sign in using the app's normal account authentication.
+5. In Live Monitoring, register a profile, then enter its RTSP URL to connect.
+6. The local process reads frames and runs YOLO PPE inference. Events and
+   evidence use the existing owner-scoped save pipeline.
 
-## Free-tier and operational limitations
+## Security and free-tier limitations
 
-- Cloudflare Quick Tunnel URLs are temporary and may change each time the launcher is restarted.
-- The Windows PC, local app, internet connection and camera network must remain online. Closing the terminal or sleeping the PC stops monitoring.
-- The local app must have its normal Python dependencies and local Supabase/auth configuration. Cloud-only Streamlit secrets are not automatically copied to the PC.
-- This first dashboard adapter supports one local RTSP stream per signed-in browser session. An NVR channel is treated as one stream; multiple channels need separate sessions/expansion work.
-- No ONVIF discovery, persistent camera credential vault, hosted relay pairing, or guaranteed remote WebRTC media gateway is implemented.
-- A Quick Tunnel is a connectivity option, not a managed production security perimeter. Keep app authentication enabled, use a strong account password, and never publish the tunnel URL.
-- No public RTSP port or router port-forwarding is required. Do not expose the camera's RTSP port directly to the internet.
+- No RTSP port forwarding or public camera port is required or recommended.
+- RTSP credentials remain in the active Streamlit session memory and are not
+  saved to Supabase or the camera profile.
+- Camera profile metadata, violation records, alerts and evidence use
+  account-scoped RLS/private Storage policies.
+- Cloudflare Quick Tunnel is temporary and is not a managed production security perimeter.
+- No ONVIF discovery, multi-camera simultaneous inference per session,
+  unattended relay pairing/revocation, or hosted media gateway is implemented.
+- A physical camera/NVR and remote browser test are still required for
+  end-to-end acceptance. Automated tests cannot verify a real camera, ISP NAT,
+  router or Cloudflare tunnel behavior.
 
 ## Browser Webcam
 
-Browser Webcam remains a separate existing WebRTC flow. The RTSP panel is opt-in and does not replace or remove it.
-
-## Security notes
-
-- RTSP credentials remain in the local process memory for the active session and are not persisted by this feature.
-- The local RTSP source URL is redacted in status output by `RTSPFrameSource`.
-- The existing authenticated save pipeline is reused for events and evidence.
-- Do not add a Supabase service-role key to the browser app or local relay.
-- For production multi-user CCTV, implement short-lived relay pairing, revocation, ownership-enforced camera metadata, private media transport, and two-tenant isolation tests before broad deployment.
-
-## Verification boundary
-
-Automated tests can verify URL validation, adapter behavior, frame routing and the existing application workflows. They cannot prove compatibility with an unprovided camera/NVR, router, ISP NAT behavior, or the temporary tunnel in the user's network. A real camera stream and remote access test are still required before calling the end-to-end CCTV deployment production-ready.
+Browser Webcam remains a separate existing WebRTC flow and is not removed by
+the optional local RTSP panel.
