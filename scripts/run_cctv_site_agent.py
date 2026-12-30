@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
+import numpy as np
+import av
 from supabase import create_client
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,9 +25,51 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from monitoring.local_rtsp_monitor import LocalRTSPMonitor
+from monitoring.live_camera import LivePPEProcessor
 from monitoring.rtsp_config import parse_rtsp_source
 
 BUCKET = "camera-live-frames"
+
+
+class TestPatternMonitor:
+    """Synthetic source for validating remote transport without a physical camera."""
+
+    def __init__(self, *, model_path: str, project_root: str, evidence_dir: str,
+                 camera_name: str, camera_id: str):
+        self.processor = LivePPEProcessor(
+            model_path=model_path,
+            project_root=project_root,
+            evidence_dir=evidence_dir,
+            confidence=0.35,
+            image_size=512,
+            process_every_n_frames=1,
+            max_inference_fps=1.0,
+            camera_name=camera_name,
+            camera_id=camera_id,
+        )
+        self.frame_number = 0
+
+    def next_frame(self):
+        self.frame_number += 1
+        frame = np.zeros((480, 854, 3), dtype=np.uint8)
+        frame[:] = (34, 48, 66)
+        cv2.rectangle(frame, (30, 30), (824, 450), (70, 90, 110), 3)
+        cv2.putText(frame, "SYNTHETIC CCTV TEST", (70, 180),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.4, (255, 255, 255), 3, cv2.LINE_AA)
+        cv2.putText(frame, "NO PHYSICAL CAMERA CONNECTED", (70, 235),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 220, 255), 2, cv2.LINE_AA)
+        cv2.putText(frame, f"Frame {self.frame_number}", (70, 300),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, (210, 230, 245), 2, cv2.LINE_AA)
+        annotated = self.processor.recv(av.VideoFrame.from_ndarray(frame, format="bgr24"))
+        return (
+            annotated.to_ndarray(format="bgr24"),
+            self.processor.drain_events(),
+            {"connected": True, "error": ""},
+            self.processor.snapshot(),
+        )
+
+    def close(self):
+        return None
 
 
 def setting(name: str) -> str:
@@ -50,6 +94,7 @@ def main() -> int:
     parser.add_argument("--camera-id", required=True, help="Camera profile UUID from Live Monitoring")
     parser.add_argument("--fps", type=float, default=0.5, help="Remote preview publish rate (0.2–1 FPS)")
     parser.add_argument("--width", type=int, default=720, help="Maximum published frame width")
+    parser.add_argument("--test-pattern", action="store_true", help="Use a synthetic test image instead of an RTSP camera")
     args = parser.parse_args()
 
     if not 0.2 <= args.fps <= 1.0:
@@ -85,17 +130,21 @@ def main() -> int:
         print("Camera profile not found, disabled, or not owned by this account.")
         return 2
 
-    stream_url = getpass.getpass("RTSP/RTSPS URL (hidden; never uploaded): ").strip()
-    try:
-        parsed = parse_rtsp_source(stream_url)
-        expected_host = str(profile.get("endpoint_host") or "").strip().strip("[]").casefold()
-        if expected_host and parsed.host.strip("[]").casefold() != expected_host:
-            raise ValueError("RTSP host does not match the saved camera profile.")
-        if parsed.scheme != profile["protocol"]:
-            raise ValueError("RTSP protocol does not match the saved camera profile.")
-    except Exception as exc:
-        print(f"Invalid stream URL: {str(exc)[:180]}")
-        return 2
+    stream_url = ""
+    if not args.test_pattern:
+        stream_url = getpass.getpass("RTSP/RTSPS URL (hidden; never uploaded): ").strip()
+        try:
+            parsed = parse_rtsp_source(stream_url)
+            expected_host = str(profile.get("endpoint_host") or "").strip().strip("[]").casefold()
+            if expected_host and parsed.host.strip("[]").casefold() != expected_host:
+                raise ValueError("RTSP host does not match the saved camera profile.")
+            if parsed.scheme != profile["protocol"]:
+                raise ValueError("RTSP protocol does not match the saved camera profile.")
+        except Exception as exc:
+            print(f"Invalid stream URL: {str(exc)[:180]}")
+            return 2
+    else:
+        print("TEST MODE: synthetic frames only; no physical camera will be accessed.")
 
     model_path = ROOT / "outputs" / "runs" / "ppe_yolo11n_full" / "weights" / "best.pt"
     if not model_path.is_file():
@@ -112,14 +161,23 @@ def main() -> int:
     print(f"Starting private site agent for {profile['name']}. Press Ctrl+C to stop.")
     print("Outbound HTTPS only; no router port forwarding is required.")
     try:
-        monitor = LocalRTSPMonitor(
-            stream_url,
-            model_path=str(model_path),
-            project_root=str(ROOT),
-            evidence_dir=str(evidence_dir),
-            camera_name=profile["name"],
-            camera_id=str(profile["id"]),
-        )
+        if args.test_pattern:
+            monitor = TestPatternMonitor(
+                model_path=str(model_path),
+                project_root=str(ROOT),
+                evidence_dir=str(evidence_dir),
+                camera_name=profile["name"] + " (TEST)",
+                camera_id=str(profile["id"]),
+            )
+        else:
+            monitor = LocalRTSPMonitor(
+                stream_url,
+                model_path=str(model_path),
+                project_root=str(ROOT),
+                evidence_dir=str(evidence_dir),
+                camera_name=profile["name"],
+                camera_id=str(profile["id"]),
+            )
         while True:
             frame, events, source_status, detector_status = monitor.next_frame()
             now = time.monotonic()
