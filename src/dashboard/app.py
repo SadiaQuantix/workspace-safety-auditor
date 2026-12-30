@@ -1241,20 +1241,21 @@ def _local_rtsp_panel():
     )
 
     if not local_rtsp_enabled:
-        st.caption("Camera profiles are private to this account. Run the site agent on a PC that can reach the camera LAN to publish a remote preview.")
-        agent_profile = st.selectbox(
-            "Choose profile for site agent setup",
-            [item["id"] for item in profiles],
-            format_func=lambda value: next(item["name"] for item in profiles if item["id"] == value),
-            key="remote_agent_profile",
-        )
-        st.code(
-            f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 0.5',
-            language="powershell",
-        )
-        st.caption("Run this on the camera-site PC after git pull. The agent asks for your account login and RTSP URL securely in the terminal; do not paste camera passwords into chat.")
-        st.caption("No physical camera? Test the private remote transport first with this synthetic stream:")
-        st.code(f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 0.5 --test-pattern', language="powershell")
+        st.info("Customer-friendly one-click connector installation is not ready yet. The currently available remote connector still needs a technical manual setup on a PC at the camera site.")
+        with st.expander("Advanced: manual site connector setup (temporary)", expanded=False):
+            agent_profile = st.selectbox(
+                "Choose registered camera",
+                [item["id"] for item in profiles],
+                format_func=lambda value: next(item["name"] for item in profiles if item["id"] == value),
+                key="remote_agent_profile",
+            )
+            st.code(
+                f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 0.5',
+                language="powershell",
+            )
+            st.caption("Run this from the project folder on the camera-site PC. It asks for your Workspace Safety Auditor login and RTSP URL in the terminal. Never share the camera password or full RTSP URL.")
+            with st.expander("Test cloud connection without a physical camera"):
+                st.code(f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 0.5 --test-pattern', language="powershell")
         with st.expander("Manage saved camera profiles"):
             profile_to_manage = st.selectbox(
                 "Profile to manage",
