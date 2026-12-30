@@ -117,6 +117,29 @@ st.markdown(
         border: 1px solid var(--safety-border); border-radius: 12px; overflow: hidden;
     }
     hr { border-color: var(--safety-border); }
+    /* High-contrast controls and readable text on light surfaces */
+    .stApp, .stApp p, .stApp li, .stApp label, .stApp span,
+    .stApp [data-testid="stMarkdownContainer"] { color: #172b4d; }
+    .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p,
+    .stApp small { color: #52647b !important; }
+    .stApp [data-testid="stTextInput"] input,
+    .stApp [data-testid="stTextArea"] textarea,
+    .stApp [data-testid="stNumberInput"] input,
+    .stApp [data-baseweb="select"] > div,
+    .stApp [data-baseweb="input"] > div {
+        background: #ffffff !important; color: #172b4d !important;
+        border-color: #b8c6d8 !important;
+    }
+    .stApp input::placeholder, .stApp textarea::placeholder { color: #68788d !important; opacity: 1; }
+    .stApp [data-testid="stExpander"] {
+        background: #ffffff; border: 1px solid #d7e0eb; border-radius: 12px;
+    }
+    .stApp [data-testid="stAlert"] p, .stApp [data-testid="stAlert"] div { color: #172b4d !important; }
+    .stApp [data-testid="stDataFrame"] *, .stApp [data-testid="stTable"] * { color: #172b4d; }
+    .stApp [data-testid="stTabs"] button[role="tab"] { color: #34465e !important; }
+    .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] { color: #1746a2 !important; }
+    .stApp [data-testid="stSidebar"] { background: #14243a; }
+    .stApp [data-testid="stSidebar"] * { color: #f3f6fb !important; }
     @media (max-width: 768px) {
         [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
         [data-testid="stTabs"] [data-baseweb="tab-list"] { gap: .1rem; }
@@ -1452,9 +1475,8 @@ def _remote_cctv_feed_panel():
 
 
 def live_monitoring_page():
-    st.header("Live Camera Monitoring")
-    _remote_cctv_feed_panel()
-    _local_rtsp_panel()
+    st.header("Laptop Webcam Monitoring")
+    st.caption("This tab uses the camera connected to the device and browser permissions. IP CCTV/NVR setup is separate in the CCTV tab.")
     registry = USER_DATA_DIR / "cameras" / "browser_cameras.json"
     try:
         cameras = list_cameras(registry)
@@ -1818,6 +1840,41 @@ def _live_camera_panel(camera):
     )
 
 
+def cctv_page():
+    st.header("Connect Your IP CCTV / NVR")
+    st.caption("This section is separate from Laptop Webcam. Your camera feed and evidence remain private to your signed-in account.")
+    with st.container(border=True):
+        st.subheader("Before you connect")
+        st.markdown("""
+1. **Compatible camera:** IP camera or NVR/DVR that provides an RTSP/RTSPS stream. Analog cameras need a compatible DVR.
+2. **Same local network:** The PC running the CCTV Connector must reach the camera/NVR on the same router/LAN. If the camera uses Wi-Fi, connect the PC to that same Wi-Fi. If the NVR is wired by Ethernet, the PC may use Wi-Fi on the same router; identical Wi-Fi is not mandatory when both are on the same LAN.
+3. **Internet:** The PC needs outbound internet access so it can securely send AI preview frames to your private account. No router port-forwarding is required.
+4. **Camera access:** Keep the camera/NVR IP address, RTSP port, channel number and camera login ready. Use a dedicated read-only camera account where supported.
+5. **Keep the connector PC on:** The PC must remain powered on and connected while remote monitoring is required.
+""")
+        st.info("A normal browser tab cannot directly reach a private home/shop CCTV network. A small site connector must run on a PC inside that network. The current connector still requires a one-time manual setup; a one-click installer and automatic model delivery are not yet available.")
+    with st.expander("How to find your RTSP stream", expanded=False):
+        st.markdown("""
+- Check the camera/NVR manufacturer app, web settings or manual for **RTSP** details.
+- Common RTSP port is 554, but the manufacturer may use another port.
+- For an NVR, choose the correct channel/stream profile (main stream or sub-stream).
+- Example format only: rtsp://username:password@192.168.1.50:554/stream-path
+- Do not share your camera password or complete RTSP URL in chat or screenshots.
+- If RTSP is disabled, enable it in the camera/NVR settings first. Some consumer cameras do not support RTSP.
+""")
+    _remote_cctv_feed_panel()
+    _local_rtsp_panel()
+    with st.expander("Connection troubleshooting", expanded=False):
+        st.markdown("""
+- **Cannot connect:** Confirm camera and connector PC are on the same LAN, the IP address is correct, and RTSP is enabled.
+- **Authentication failed:** Recheck the camera username/password; these are different from your Workspace Safety Auditor account.
+- **No video / black preview:** Check the RTSP path, NVR channel and stream codec; try the sub-stream if the main stream is too demanding.
+- **Agent offline:** Keep the connector running, check internet access, and confirm the PC has not slept or shut down.
+- **Privacy:** Camera credentials are entered locally by the connector and are not saved in the cloud. Only AI preview images and detected incident evidence are uploaded to your private account.
+""")
+
+
+
 # --------------------------------------------------
 # DASHBOARD
 # --------------------------------------------------
@@ -2145,9 +2202,9 @@ def reports_page():
 st.title("🦺 Workspace Safety Auditor")
 st.caption("AI-powered PPE detection and safety monitoring")
 sync_queue_panel()
-tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
     "📊 Dashboard", "🖼️ Image Detection", "🎥 Video Analysis",
-    "📹 Live Monitoring", "🔍 Evidence Review", "👷 Worker Registry", "🚨 Alert Center", "📈 Reports"
+    "📷 Laptop Webcam", "📡 CCTV", "🔍 Evidence Review", "👷 Worker Registry", "🚨 Alert Center", "📈 Reports"
 ], key="workspace_tabs", on_change="rerun")
 
 if tab1.open:
@@ -2166,20 +2223,23 @@ if tab4.open or live_running:
         live_monitoring_page()
 if tab5.open:
     with tab5:
-        evidence_review_page()
+        cctv_page()
 if tab6.open:
     with tab6:
-        worker_registry_page()
+        evidence_review_page()
 if tab7.open:
     with tab7:
-        alert_center_page()
+        worker_registry_page()
 if tab8.open:
     with tab8:
+        alert_center_page()
+if tab9.open:
+    with tab9:
         reports_page()
 
 st.divider()
 st.caption(
     "AI-generated potential detections require human verification. "
-    "Image, recorded-video and browser live-camera monitoring are supported. "
-    "Direct RTSP/CCTV streams require a compatible relay/integration."
+    "Laptop Webcam and IP CCTV/NVR are separate monitoring options. "
+    "Remote CCTV currently uses a site-side connector and near-live image previews."
 )
