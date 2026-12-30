@@ -20,7 +20,7 @@ The hosted dashboard requires an individual account. Use your own authorized acc
 
 - **Image Detection** — analyze an image and inspect annotated PPE detections.
 - **Video Analysis** — process recorded video, review annotated output and export anonymous track observations.
-- **Live Monitoring** — preview browser cameras and view camera/inference health; each authenticated account can privately register multiple IP CCTV/NVR profiles and connect one local RTSP stream per browser session.
+- **Live Monitoring** — preview browser cameras and view camera/inference health; each authenticated account can privately register multiple IP CCTV/NVR profiles; a site-side agent can publish owner-private near-live annotated previews and PPE incidents to the hosted dashboard.
 - **Evidence Review** — inspect potential incidents and record human review decisions.
 - **Worker Registry** — maintain manually verified worker profiles.
 - **Alert Center** — filter alerts and track operator actions.
@@ -48,7 +48,7 @@ The hosted dashboard requires an individual account. Use your own authorized acc
 5. Reviewers classify observations in Evidence Review; reports summarize observations and review coverage.
 6. Optional cloud synchronization stores account-owned records and evidence under authenticated ownership rules.
 
-See [Architecture and behavior](docs/ARCHITECTURE.md) for component details and known constraints. For the optional free local CCTV path and its limits, see [IP CCTV / NVR setup](docs/CCTV_INTEGRATION.md).
+See [Architecture and behavior](docs/ARCHITECTURE.md) for component details and known constraints. For the optional site-agent remote preview workflow, local CCTV mode and free-tier limits, see [IP CCTV / NVR setup](docs/CCTV_INTEGRATION.md).
 
 ## Run locally
 
