@@ -21,7 +21,7 @@ The hosted dashboard requires an individual account. Use your own authorized acc
 - **Image Detection** — analyze an image and inspect annotated PPE detections.
 - **Video Analysis** — process recorded video, review annotated output and export anonymous track observations.
 - **Laptop Webcam** — browser-based webcam monitoring with camera permissions and WebRTC.
-- **IP CCTV / NVR** — separate CCTV tab for account-private camera profiles and remote near-live previews through a site-side connector. A one-click installer and automatic model download are not yet available; see the setup limitations in the CCTV guide.
+- **IP CCTV / NVR** — separate CCTV tab for account-private camera profiles and remote near-live previews through a site-side connector. A portable Windows packaging script is available; a guided installer and automatic model download are not yet available. See the CCTV guide.
 - **Evidence Review** — inspect potential incidents and record human review decisions.
 - **Worker Registry** — maintain manually verified worker profiles.
 - **Alert Center** — filter alerts and track operator actions.
