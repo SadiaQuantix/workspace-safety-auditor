@@ -20,7 +20,7 @@ The hosted dashboard requires an individual account. Use your own authorized acc
 
 - **Image Detection** — analyze an image and inspect annotated PPE detections.
 - **Video Analysis** — process recorded video, review annotated output and export anonymous track observations.
-- **Live Monitoring** — preview browser cameras and view camera/inference health; optionally connect one local IP CCTV/NVR RTSP stream through the site-local mode.
+- **Live Monitoring** — preview browser cameras and view camera/inference health; each authenticated account can privately register multiple IP CCTV/NVR profiles and connect one local RTSP stream per browser session.
 - **Evidence Review** — inspect potential incidents and record human review decisions.
 - **Worker Registry** — maintain manually verified worker profiles.
 - **Alert Center** — filter alerts and track operator actions.
