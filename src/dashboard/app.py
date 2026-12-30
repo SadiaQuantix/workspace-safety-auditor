@@ -1226,7 +1226,7 @@ def _local_rtsp_panel():
             key="remote_agent_profile",
         )
         st.code(
-            f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 1',
+            f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 0.5',
             language="powershell",
         )
         st.caption("Run this on the camera-site PC after git pull. The agent asks for your account login and RTSP URL securely in the terminal; do not paste camera passwords into chat.")
