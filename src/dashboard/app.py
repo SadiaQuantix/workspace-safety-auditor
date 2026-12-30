@@ -1157,10 +1157,8 @@ def _webrtc_rtc_configuration():
 
 
 def _local_rtsp_panel():
-    """Per-account CCTV profile registry with session-only RTSP credentials."""
-    if os.environ.get("WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP") != "1":
-        return
-
+    """Per-account CCTV registry plus optional same-site local RTSP viewer."""
+    local_rtsp_enabled = os.environ.get("WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP") == "1"
     st.subheader("My IP Cameras / NVR / DVR")
     st.caption(
         "Camera profiles are saved privately to your signed-in account. Each account "
@@ -1218,6 +1216,42 @@ def _local_rtsp_panel():
         hide_index=True,
         use_container_width=True,
     )
+
+    if not local_rtsp_enabled:
+        st.caption("Camera profiles are private to this account. Run the site agent on a PC that can reach the camera LAN to publish a remote preview.")
+        agent_profile = st.selectbox(
+            "Choose profile for site agent setup",
+            [item["id"] for item in profiles],
+            format_func=lambda value: next(item["name"] for item in profiles if item["id"] == value),
+            key="remote_agent_profile",
+        )
+        st.code(
+            f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 1',
+            language="powershell",
+        )
+        st.caption("Run this on the camera-site PC after git pull. The agent asks for your account login and RTSP URL securely in the terminal; do not paste camera passwords into chat.")
+        with st.expander("Manage saved camera profiles"):
+            profile_to_manage = st.selectbox(
+                "Profile to manage",
+                [item["id"] for item in profiles],
+                format_func=lambda value: next(item["name"] for item in profiles if item["id"] == value),
+                key="remote_camera_profile_manage",
+            )
+            managed = next(item for item in profiles if item["id"] == profile_to_manage)
+            left, right = st.columns(2)
+            if left.button("Disable profile" if managed["enabled"] else "Enable profile", key="remote_camera_profile_toggle"):
+                try:
+                    camera_registry_store.set_camera_enabled(profile_to_manage, not managed["enabled"])
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Could not update profile: {str(exc)[:160]}")
+            if right.button("Delete profile", key="remote_camera_profile_delete"):
+                try:
+                    camera_registry_store.delete_camera(profile_to_manage)
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Could not delete profile: {str(exc)[:160]}")
+        return
 
     active_profile = next(
         (item for item in profiles if item["id"] == st.session_state.get("local_rtsp_profile_id")),
