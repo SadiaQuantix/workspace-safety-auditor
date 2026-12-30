@@ -125,6 +125,8 @@ See [Field evaluation](docs/FIELD_EVALUATION.md) for an evaluation procedure. Th
 
 - [Architecture and behavior](docs/ARCHITECTURE.md)
 - [Local deployment](docs/DEPLOYMENT.md)
+- [Free local Windows RTSP/CCTV relay prototype](docs/LOCAL_RTSP_RELAY.md)
+- [IP CCTV and NVR/DVR integration status](docs/CCTV_INTEGRATION.md)
 - [Portfolio demo walkthrough](docs/DEMO.md)
 - [Field evaluation procedure](docs/FIELD_EVALUATION.md)
 
