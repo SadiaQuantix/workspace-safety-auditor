@@ -1316,7 +1316,8 @@ def _live_camera_panel(camera):
     )
     # Employee identity is manually assigned from the verified local registry.
     # No face recognition or automatic identity matching is performed.
-    registry_file = USER_DATA_DIR / "private_workers" / "worker_registry.csv"
+    registry_root = globals().get("USER_DATA_DIR", ROOT)
+    registry_file = Path(registry_root) / "private_workers" / "worker_registry.csv"
     try:
         active_workers = [
             worker for worker in list_workers(registry_file)
