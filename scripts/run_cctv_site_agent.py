@@ -48,12 +48,12 @@ def setting(name: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Workspace Safety Auditor site-side CCTV agent")
     parser.add_argument("--camera-id", required=True, help="Camera profile UUID from Live Monitoring")
-    parser.add_argument("--fps", type=float, default=1.0, help="Remote preview publish rate (0.2–2 FPS)")
-    parser.add_argument("--width", type=int, default=960, help="Maximum published frame width")
+    parser.add_argument("--fps", type=float, default=0.5, help="Remote preview publish rate (0.2–1 FPS)")
+    parser.add_argument("--width", type=int, default=720, help="Maximum published frame width")
     args = parser.parse_args()
 
-    if not 0.2 <= args.fps <= 2.0:
-        parser.error("--fps must be between 0.2 and 2.0")
+    if not 0.2 <= args.fps <= 1.0:
+        parser.error("--fps must be between 0.2 and 1.0")
     if not 320 <= args.width <= 1920:
         parser.error("--width must be between 320 and 1920")
 
@@ -128,7 +128,7 @@ def main() -> int:
                 if width > args.width:
                     new_height = max(1, int(height * args.width / width))
                     frame = cv2.resize(frame, (args.width, new_height), interpolation=cv2.INTER_AREA)
-                ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 78])
+                ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
                 if ok:
                     previous_path = object_path
                     object_path = f"{owner_id}/{profile['id']}/live/{int(time.time() * 1000)}.jpg"
