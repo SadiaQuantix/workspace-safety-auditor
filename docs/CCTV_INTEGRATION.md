@@ -38,6 +38,12 @@ Example:
 
     python scripts/run_cctv_site_agent.py --camera-id YOUR-CAMERA-PROFILE-UUID --fps 0.5
 
+To verify the cloud upload and dashboard without a physical camera, use the synthetic source:
+
+    python scripts/run_cctv_site_agent.py --camera-id YOUR-CAMERA-PROFILE-UUID --fps 0.5 --test-pattern
+
+The test pattern is clearly labelled and does not access any camera. It still requires the local PPE model file.
+
 The default publishes approximately one annotated JPEG every two seconds at
 720 px maximum width. The agent can be stopped with Ctrl+C. The browser
 dashboard uses a short-lived signed URL to display each frame. Old preview
