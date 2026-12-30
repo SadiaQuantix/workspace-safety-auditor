@@ -38,8 +38,10 @@ def parse_rtsp_source(value: str) -> RTSPSource:
     """Validate an RTSP/RTSPS URL without exposing credentials in exceptions."""
     if not isinstance(value, str):
         raise ValueError("Camera stream URL must be text")
+    if _CONTROL_CHARS.search(value):
+        raise ValueError("Camera stream URL contains invalid characters")
     raw = value.strip()
-    if not raw or len(raw) > 2048 or _CONTROL_CHARS.search(raw):
+    if not raw or len(raw) > 2048:
         raise ValueError("Camera stream URL is empty, too long, or contains invalid characters")
 
     try:
