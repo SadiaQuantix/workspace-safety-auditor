@@ -153,7 +153,43 @@ def main() -> int:
                 print(f"Camera reconnecting; state={source_status.get('error')}")
                 time.sleep(0.2)
             for event, evidence_file in events:
-                print(f"New PPE event: {event.get('violation_type')} ({event.get('event_id')})")
+                event_id = str(event.get("event_id") or "")
+                if not event_id:
+                    continue
+                evidence_path = f"{owner_id}/events/{event_id}/{Path(evidence_file).name}"
+                try:
+                    client.storage.from_("safety-evidence").upload(
+                        evidence_path,
+                        Path(evidence_file).read_bytes(),
+                        {"content-type": "image/jpeg", "upsert": "true"},
+                    )
+                    record = {
+                        "event_id": event_id,
+                        "processed_at": event.get("processed_at"),
+                        "source_image": event.get("source_image"),
+                        "violation_type": event.get("violation_type"),
+                        "confidence": event.get("confidence"),
+                        "evidence_path": evidence_path,
+                        "status": "UNVERIFIED",
+                        "source_type": "live_camera",
+                        "owner_id": owner_id,
+                    }
+                    client.table("violation_events").upsert(
+                        record, on_conflict="event_id", ignore_duplicates=True
+                    ).execute()
+                    violation = str(event.get("violation_type") or "PPE violation")
+                    severity = "HIGH" if violation == "no_helmet" else "MEDIUM"
+                    client.table("safety_alerts").upsert({
+                        "event_id": event_id,
+                        "severity": severity,
+                        "title": f"PPE observation: {violation.replace('_', ' ')}",
+                        "message": f"Potential {violation.replace('_', ' ')} detected by {profile['name']}. Human review required.",
+                        "status": "ACTIVE",
+                        "owner_id": owner_id,
+                    }, on_conflict="event_id", ignore_duplicates=True).execute()
+                    print(f"Uploaded private PPE evidence: {event_id}")
+                except Exception as exc:
+                    print(f"Could not sync PPE event {event_id}: {type(exc).__name__}")
             time.sleep(0.02)
     except KeyboardInterrupt:
         print("\nStopping CCTV agent...")
