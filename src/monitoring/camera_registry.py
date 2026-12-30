@@ -34,6 +34,11 @@ def list_cameras(path):
             raise ValueError("Camera registry contains duplicate IDs")
         ids.add(item["id"])
         profile = {**_default_camera(), **item}
+        # Older saved profiles used 640px inference and a 2-frame stride.
+        if "image_size" not in item:
+            profile["image_size"] = 640
+        if "frame_stride" not in item:
+            profile["frame_stride"] = 2
         if (not isinstance(profile["active"], bool) or not isinstance(profile["device_id"], str)
                 or not isinstance(profile["location"], str)):
             raise ValueError("Camera registry contains invalid profile fields")
