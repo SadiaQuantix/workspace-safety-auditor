@@ -4,6 +4,12 @@ Set-Location $Root
 
 $Python = "D:\Conda-Envs\aiml\python.exe"
 if (-not (Test-Path $Python)) { $Python = (Get-Command python -ErrorAction Stop).Source }
+$SecretsFile = Join-Path $Root ".streamlit\secrets.toml"
+if (-not (Test-Path $SecretsFile) -and (-not $env:SUPABASE_URL -or -not $env:SUPABASE_ANON_KEY)) {
+    Write-Error "Local sign-in config missing. Add SUPABASE_URL and SUPABASE_ANON_KEY to .streamlit/secrets.toml or set them as environment variables, then rerun."
+    exit 1
+}
+
 $Cloudflared = Join-Path $Root "tools\cloudflared.exe"
 if (-not (Test-Path $Cloudflared)) {
     New-Item -ItemType Directory -Force -Path (Split-Path $Cloudflared) | Out-Null
