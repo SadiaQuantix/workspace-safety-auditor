@@ -106,7 +106,7 @@ def main() -> int:
 
     evidence_dir = ROOT / "outputs" / "violations" / "remote_agent_evidence" / str(profile["id"])
     monitor = None
-    object_path = f"{owner_id}/{profile['id']}/latest.jpg"
+    object_path = None
     published = 0
     last_publish = 0.0
     print(f"Starting private site agent for {profile['name']}. Press Ctrl+C to stop.")
@@ -130,10 +130,12 @@ def main() -> int:
                     frame = cv2.resize(frame, (args.width, new_height), interpolation=cv2.INTER_AREA)
                 ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 78])
                 if ok:
+                    previous_path = object_path
+                    object_path = f"{owner_id}/{profile['id']}/live/{int(time.time() * 1000)}.jpg"
                     client.storage.from_(BUCKET).upload(
                         object_path,
                         encoded.tobytes(),
-                        {"content-type": "image/jpeg", "upsert": "true"},
+                        {"content-type": "image/jpeg"},
                     )
                     published += 1
                     last_publish = now
@@ -148,6 +150,11 @@ def main() -> int:
                         "last_seen_at": datetime.now(timezone.utc).isoformat(),
                         "updated_at": datetime.now(timezone.utc).isoformat(),
                     }, on_conflict="camera_id").execute()
+                    if previous_path:
+                        try:
+                            client.storage.from_(BUCKET).remove([previous_path])
+                        except Exception:
+                            pass
 
             if frame is None and source_status.get("error"):
                 print(f"Camera reconnecting; state={source_status.get('error')}")
