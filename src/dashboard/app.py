@@ -6,6 +6,7 @@ import csv
 import uuid
 import sys
 import shutil
+import os
 
 import cv2
 import numpy as np
@@ -36,6 +37,7 @@ from monitoring.evidence_naming import build_evidence_filename
 from storage import supabase_store, user_auth
 from storage.sync_queue import SyncQueue
 from monitoring.live_camera import LivePPEProcessor
+from monitoring.local_rtsp_monitor import LocalRTSPMonitor
 from monitoring.camera_health import CameraHealthTracker, recovery_record
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1152,8 +1154,109 @@ def _webrtc_rtc_configuration():
     return {"iceServers": ice_servers}
 
 
+def _local_rtsp_panel():
+    """Optional site-local RTSP/NVR input; disabled on hosted deployments by default."""
+    if os.environ.get("WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP") != "1":
+        return
+
+    st.subheader("IP Camera / NVR / DVR (local RTSP)")
+    st.caption(
+        "This mode runs on the PC that can reach the camera's LAN. Enter one RTSP "
+        "stream URL (for an NVR, use the channel-specific RTSP URL). Credentials "
+        "are kept in this browser session only and are never written to the camera registry."
+    )
+    if st.session_state.pop("_clear_local_rtsp_url", False):
+        st.session_state["local_rtsp_url_input"] = ""
+
+    with st.form("local_rtsp_start_form"):
+        camera_name = st.text_input("Camera / NVR channel name", value="Site CCTV")
+        rtsp_url = st.text_input(
+            "RTSP stream URL",
+            type="password",
+            key="local_rtsp_url_input",
+            placeholder="rtsp://username:password@camera-ip:554/stream-path",
+        )
+        start_requested = st.form_submit_button("Connect and start PPE monitoring")
+
+    if start_requested:
+        if st.session_state.get("local_rtsp_monitor") is not None:
+            st.warning("Stop the current local RTSP stream before connecting another camera.")
+        elif not rtsp_url.strip():
+            st.error("Enter the RTSP URL for the IP camera or NVR channel.")
+        else:
+            try:
+                monitor = LocalRTSPMonitor(
+                    rtsp_url,
+                    model_path=str(MODEL_PATH),
+                    project_root=str(ROOT),
+                    evidence_dir=str(EVIDENCE_DIR / "local_rtsp"),
+                    camera_name=camera_name.strip() or "Site CCTV",
+                    camera_id=f"local-rtsp-{uuid.uuid4().hex[:10]}",
+                )
+                st.session_state["local_rtsp_monitor"] = monitor
+                st.session_state["local_rtsp_camera_name"] = camera_name.strip() or "Site CCTV"
+                st.session_state["_clear_local_rtsp_url"] = True
+                st.rerun()
+            except (ValueError, OSError, RuntimeError) as exc:
+                st.error(f"Could not start local CCTV: {exc}")
+
+    monitor = st.session_state.get("local_rtsp_monitor")
+    if monitor is None:
+        st.info(
+            "No IP camera is connected. This option is intentionally hidden on the "
+            "hosted Streamlit deployment; run the app on a PC inside the camera network."
+        )
+        return
+
+    camera_name = st.session_state.get("local_rtsp_camera_name", "Site CCTV")
+    st.write(f"Connected source: **{camera_name}**")
+    if st.button("Stop local CCTV", key="stop_local_rtsp"):
+        monitor.close()
+        st.session_state.pop("local_rtsp_monitor", None)
+        st.session_state.pop("local_rtsp_camera_name", None)
+        st.rerun()
+
+    @st.fragment(run_every="1s")
+    def local_rtsp_live_view():
+        current = st.session_state.get("local_rtsp_monitor")
+        if current is None:
+            st.info("Local CCTV stopped.")
+            return
+        try:
+            frame, pending_events, source_status, detector_status = current.next_frame()
+            if frame is not None:
+                st.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), caption=camera_name, use_container_width=True)
+            else:
+                st.warning(
+                    "Waiting for camera frames / reconnecting. "
+                    f"Attempts: {source_status.get('reconnect_attempts', 0)}; "
+                    f"status: {source_status.get('error') or 'connecting'}"
+                )
+            for event, evidence_file in pending_events:
+                try:
+                    _, sync_error = _save_event(event, evidence_file)
+                    if sync_error:
+                        st.warning(f"Event saved locally; cloud sync issue: {sync_error}")
+                except Exception as exc:
+                    st.warning(f"Could not save a CCTV event: {type(exc).__name__}")
+            a, b, c, d = st.columns(4)
+            a.metric("Camera frames", source_status.get("frames_read", 0))
+            b.metric("Inference frames", detector_status.get("processed_frames", 0))
+            c.metric("Detections", detector_status.get("detections", 0))
+            d.metric("Events", detector_status.get("events", 0))
+            if detector_status.get("active"):
+                st.error("PPE ALERT: " + ", ".join(detector_status["active"]))
+            if detector_status.get("error"):
+                st.error("Detector error: " + detector_status["error"])
+        except Exception as exc:
+            st.error(f"Local CCTV monitor error: {type(exc).__name__}")
+
+    local_rtsp_live_view()
+
+
 def live_monitoring_page():
     st.header("Live Camera Monitoring")
+    _local_rtsp_panel()
     registry = USER_DATA_DIR / "cameras" / "browser_cameras.json"
     try:
         cameras = list_cameras(registry)
