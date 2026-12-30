@@ -107,6 +107,13 @@ def restore_session() -> bool:
 
 
 def sign_out() -> None:
+    monitor = st.session_state.pop("local_rtsp_monitor", None)
+    if monitor is not None:
+        try:
+            monitor.close()
+        except Exception:
+            pass
+    st.session_state.pop("local_rtsp_camera_name", None)
     client = st.session_state.get("_user_supabase_client")
     if client is not None:
         try:
