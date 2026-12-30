@@ -33,9 +33,9 @@ The test-pattern command validates cloud transport only; it does not connect to 
 
 ### Important current limitation
 
-A customer-friendly one-click Windows installer, automatic AI model download, and unattended connector setup are **not implemented yet**. The current site agent requires a technical manual setup and a local copy of the trained model file. Do not present the current flow as a one-click customer experience.
+A portable Windows packaging script is now available at `scripts/build_cctv_connector.ps1`. It packages the site agent and the local `best.pt` model into `dist/WorkspaceSafetyCCTV-Windows.zip` using PyInstaller. Run it from the repository root in the existing Python environment after the trained model is present at `outputs/runs/ppe_yolo11n_full/weights/best.pt` (or `models/best.pt`).
 
-The trained model weights are not stored in this repository. A distributable installer cannot be completed until the project owner provides an approved model artifact and a stable, access-controlled or intentionally public distribution location. The hosted app itself cannot read the user's local CCTV network.
+This is a **portable packaged connector**, not yet a polished guided installer/MSI. It still requires a camera profile ID and account sign-in. It has not been built or field-tested on a Windows machine in CI, and real physical CCTV acceptance testing remains outstanding. Do not present it as a finished one-click customer experience.
 
 ## Network and RTSP checklist
 
