@@ -20,7 +20,7 @@ The hosted dashboard requires an individual account. Use your own authorized acc
 
 - **Image Detection** — analyze an image and inspect annotated PPE detections.
 - **Video Analysis** — process recorded video, review annotated output and export anonymous track observations.
-- **Live Monitoring** — preview browser cameras and view camera/inference health.
+- **Live Monitoring** — preview browser cameras and view camera/inference health; optionally connect one local IP CCTV/NVR RTSP stream through the site-local mode.
 - **Evidence Review** — inspect potential incidents and record human review decisions.
 - **Worker Registry** — maintain manually verified worker profiles.
 - **Alert Center** — filter alerts and track operator actions.
@@ -48,7 +48,7 @@ The hosted dashboard requires an individual account. Use your own authorized acc
 5. Reviewers classify observations in Evidence Review; reports summarize observations and review coverage.
 6. Optional cloud synchronization stores account-owned records and evidence under authenticated ownership rules.
 
-See [Architecture and behavior](docs/ARCHITECTURE.md) for component details and known constraints.
+See [Architecture and behavior](docs/ARCHITECTURE.md) for component details and known constraints. For the optional free local CCTV path and its limits, see [IP CCTV / NVR setup](docs/CCTV_INTEGRATION.md).
 
 ## Run locally
 
@@ -74,7 +74,7 @@ python -m pip install -r requirements-dev.txt
 streamlit run src/dashboard/app.py
 ```
 
-The dashboard expects the trained model at `models/best.pt` (or the configured local training-run path). Model weights and datasets are not included in this repository. Follow [Local deployment](docs/DEPLOYMENT.md) for additional setup notes.
+The dashboard expects the trained model at `models/best.pt` (or the configured local training-run path). Model weights and datasets are not included in this repository. Follow [Local deployment](docs/DEPLOYMENT.md) for additional setup notes. To enable local IP CCTV/NVR input, use the opt-in launcher `scripts/run_cctv_remote_free.ps1`; read [CCTV integration notes](docs/CCTV_INTEGRATION.md) first. This runs the app on the PC connected to the camera network, not on Streamlit Community Cloud.
 
 ## Configuration
 
