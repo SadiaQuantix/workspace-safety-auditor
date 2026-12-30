@@ -1,0 +1,180 @@
+"""Run a site-side CCTV agent that publishes owner-private near-live JPEG frames.
+
+The agent makes outbound HTTPS calls to Supabase. It opens no inbound port and
+never uploads or stores the RTSP URL in the cloud. This is a low-rate live
+preview transport, not a continuous audio/video WebRTC stream.
+"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import os
+import sys
+import time
+from pathlib import Path
+
+import cv2
+from supabase import create_client
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from monitoring.local_rtsp_monitor import LocalRTSPMonitor
+from monitoring.rtsp_config import parse_rtsp_source
+
+BUCKET = "camera-live-frames"
+
+
+def setting(name: str) -> str:
+    value = os.getenv(name)
+    if value:
+        return value
+    secrets = ROOT / ".streamlit" / "secrets.toml"
+    if secrets.exists():
+        try:
+            import tomllib
+            with secrets.open("rb") as handle:
+                value = tomllib.load(handle).get(name)
+            if value:
+                return str(value)
+        except Exception:
+            pass
+    return ""
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Workspace Safety Auditor site-side CCTV agent")
+    parser.add_argument("--camera-id", required=True, help="Camera profile UUID from Live Monitoring")
+    parser.add_argument("--fps", type=float, default=1.0, help="Remote preview publish rate (0.2–2 FPS)")
+    parser.add_argument("--width", type=int, default=960, help="Maximum published frame width")
+    args = parser.parse_args()
+
+    if not 0.2 <= args.fps <= 2.0:
+        parser.error("--fps must be between 0.2 and 2.0")
+    if not 320 <= args.width <= 1920:
+        parser.error("--width must be between 320 and 1920")
+
+    url = setting("SUPABASE_URL")
+    key = setting("SUPABASE_ANON_KEY") or setting("SUPABASE_KEY")
+    if not url or not key or key.startswith("sb_secret_"):
+        print("Configure SUPABASE_URL and the publishable SUPABASE_ANON_KEY in .streamlit/secrets.toml.")
+        return 2
+
+    email = input("Supabase account email: ").strip()
+    password = getpass.getpass("Supabase account password: ")
+    client = create_client(url, key)
+    try:
+        client.auth.sign_in_with_password({"email": email, "password": password})
+        user = client.auth.get_user().user
+        if not user:
+            raise RuntimeError("Supabase login did not return a user.")
+    except Exception as exc:
+        print(f"Sign-in failed: {type(exc).__name__}")
+        return 2
+
+    owner_id = str(user.id)
+    profile = (
+        client.table("camera_devices").select(
+            "id,name,protocol,endpoint_host,enabled"
+        ).eq("id", args.camera_id).eq("owner_id", owner_id).single().execute().data
+    )
+    if not profile or not profile.get("enabled"):
+        print("Camera profile not found, disabled, or not owned by this account.")
+        return 2
+
+    stream_url = getpass.getpass("RTSP/RTSPS URL (hidden; never uploaded): ").strip()
+    try:
+        parsed = parse_rtsp_source(stream_url)
+        expected_host = str(profile.get("endpoint_host") or "").strip().strip("[]").casefold()
+        if expected_host and parsed.host.strip("[]").casefold() != expected_host:
+            raise ValueError("RTSP host does not match the saved camera profile.")
+        if parsed.scheme != profile["protocol"]:
+            raise ValueError("RTSP protocol does not match the saved camera profile.")
+    except Exception as exc:
+        print(f"Invalid stream URL: {str(exc)[:180]}")
+        return 2
+
+    model_path = ROOT / "outputs" / "runs" / "ppe_yolo11n_full" / "weights" / "best.pt"
+    if not model_path.is_file():
+        model_path = ROOT / "models" / "best.pt"
+    if not model_path.is_file():
+        print("PPE model not found. Restore the project model file before starting the agent.")
+        return 2
+
+    evidence_dir = ROOT / "outputs" / "violations" / "remote_agent_evidence" / str(profile["id"])
+    monitor = None
+    object_path = f"{owner_id}/{profile['id']}/latest.jpg"
+    published = 0
+    last_publish = 0.0
+    print(f"Starting private site agent for {profile['name']}. Press Ctrl+C to stop.")
+    print("Outbound HTTPS only; no router port forwarding is required.")
+    try:
+        monitor = LocalRTSPMonitor(
+            stream_url,
+            model_path=str(model_path),
+            project_root=str(ROOT),
+            evidence_dir=str(evidence_dir),
+            camera_name=profile["name"],
+            camera_id=str(profile["id"]),
+        )
+        while True:
+            frame, events, source_status, detector_status = monitor.next_frame()
+            now = time.monotonic()
+            if frame is not None and now - last_publish >= 1.0 / args.fps:
+                height, width = frame.shape[:2]
+                if width > args.width:
+                    new_height = max(1, int(height * args.width / width))
+                    frame = cv2.resize(frame, (args.width, new_height), interpolation=cv2.INTER_AREA)
+                ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 78])
+                if ok:
+                    client.storage.from_(BUCKET).upload(
+                        object_path,
+                        encoded.tobytes(),
+                        {"content-type": "image/jpeg", "upsert": "true"},
+                    )
+                    published += 1
+                    last_publish = now
+
+                    client.table("camera_live_status").upsert({
+                        "camera_id": str(profile["id"]),
+                        "owner_id": owner_id,
+                        "object_path": object_path,
+                        "status": "online",
+                        "active_violations": detector_status.get("active", []),
+                        "frames_published": published,
+                        "last_seen_at": "now()",
+                        "updated_at": "now()",
+                    }, on_conflict="camera_id").execute()
+
+            if frame is None and source_status.get("error"):
+                print(f"Camera reconnecting; state={source_status.get('error')}")
+                time.sleep(0.2)
+            for event, evidence_file in events:
+                print(f"New PPE event: {event.get('violation_type')} ({event.get('event_id')})")
+            time.sleep(0.02)
+    except KeyboardInterrupt:
+        print("\nStopping CCTV agent...")
+    except Exception as exc:
+        print(f"Agent stopped after {type(exc).__name__}: {str(exc)[:180]}")
+        return 1
+    finally:
+        if monitor is not None:
+            monitor.close()
+        try:
+            client.table("camera_live_status").update({
+                "status": "offline",
+                "updated_at": "now()",
+            }).eq("camera_id", str(profile["id"])).eq("owner_id", owner_id).execute()
+        except Exception:
+            pass
+        try:
+            client.auth.sign_out()
+        except Exception:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
