@@ -11,6 +11,7 @@ import getpass
 import os
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
@@ -144,8 +145,8 @@ def main() -> int:
                         "status": "online",
                         "active_violations": detector_status.get("active", []),
                         "frames_published": published,
-                        "last_seen_at": "now()",
-                        "updated_at": "now()",
+                        "last_seen_at": datetime.now(timezone.utc).isoformat(),
+                        "updated_at": datetime.now(timezone.utc).isoformat(),
                     }, on_conflict="camera_id").execute()
 
             if frame is None and source_status.get("error"):
@@ -165,7 +166,7 @@ def main() -> int:
         try:
             client.table("camera_live_status").update({
                 "status": "offline",
-                "updated_at": "now()",
+                "updated_at": datetime.now(timezone.utc).isoformat(),
             }).eq("camera_id", str(profile["id"])).eq("owner_id", owner_id).execute()
         except Exception:
             pass
