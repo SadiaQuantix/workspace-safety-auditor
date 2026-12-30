@@ -1,68 +1,51 @@
-# IP CCTV and NVR/DVR integration plan
+# IP CCTV and NVR/DVR integration
 
-## Current implementation status (2026-12-29)
+## Current implementation status (2026-12-30)
 
-- Added `src/monitoring/rtsp_config.py` for RTSP/RTSPS URL validation and credential-redacted display values.
-- Added `tests/test_rtsp_config.py` with six focused unit tests.
-- This is configuration/security groundwork only. There is not yet a running relay, hosted media gateway, CCTV viewer, or RTSP-to-inference connection. Do not advertise IP CCTV/NVR as available until those phases are implemented and verified.
+The repository now contains an **opt-in, site-local RTSP-to-dashboard path**:
 
-## Goal
+- `src/monitoring/rtsp_config.py`: RTSP/RTSPS validation and redacted display values.
+- `src/monitoring/rtsp_relay.py`: local RTSP capture with bounded reconnect.
+- `src/monitoring/local_rtsp_monitor.py`: passes local RTSP frames through the existing `LivePPEProcessor`, preserving incident suppression, evidence generation and event output.
+- `src/dashboard/app.py`: an optional **IP Camera / NVR / DVR (local RTSP)** panel in Live Monitoring. It is enabled only when `WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP=1`.
+- `scripts/run_cctv_remote_free.ps1`: starts the local app and a free Cloudflare Quick Tunnel for remote browser access.
+- `tests/test_local_rtsp_monitor.py`: tests frame routing, disconnected streams and URL rejection.
 
-Extend Live Monitoring without removing the existing Browser Webcam workflow. Support:
-- Browser Webcam (existing WebRTC flow)
-- IP cameras that expose an RTSP stream
-- NVR/DVR channels that expose RTSP streams (and optional ONVIF discovery where supported)
+This is not a hosted RTSP receiver. The local Streamlit process must run on a Windows PC that can reach the camera/NVR over its LAN. The existing Streamlit Community Cloud deployment cannot directly connect to a private home/shop camera network.
 
-This document is an implementation plan, not a claim that CCTV support is already available.
+## How the free deployment path works
 
-## Why a local relay is required
+1. The Windows PC stays powered on and connected to the same LAN as the IP camera/NVR.
+2. Run the local Streamlit app with the opt-in RTSP panel enabled.
+3. The PowerShell launcher starts a Cloudflare Quick Tunnel. It provides a temporary HTTPS URL without buying a domain or VPS.
+4. Sign in through the application's existing authentication. Do not share the temporary URL publicly.
+5. In Live Monitoring, enter the camera's RTSP URL (for an NVR, use a channel-specific RTSP URL) and start monitoring.
+6. The local process reads the camera stream, runs the existing YOLO PPE detector, and sends generated events/evidence through the existing save pipeline.
 
-A Streamlit Cloud app cannot reliably reach cameras on a user's private LAN. RTSP endpoints are commonly private-network addresses and should not be exposed to the public internet. A small site-side relay/agent must connect to the camera locally and publish an authenticated, outbound media connection to the hosted application.
+The camera URL is accepted as a password-style field and is held in the current Streamlit session only; it is not written to the camera registry or printed in logs. Stop the stream when finished. Do not paste camera credentials into chat or public issues.
 
-## Proposed architecture
+## Free-tier and operational limitations
 
-1. **Dashboard control plane:** authenticated user creates a camera record with a display name, site/location, source type and relay pairing state. The dashboard stores metadata only; it must not store plaintext RTSP passwords.
-2. **Site relay:** a user runs a lightweight service on a PC, mini-PC or server on the same LAN as the cameras. It pulls RTSP locally and publishes a secure outbound stream through a media gateway (MediaMTX is the initial candidate). No router port-forwarding or public RTSP exposure.
-3. **Media transport:** relay converts RTSP to WebRTC for browser playback. The dashboard receives the WebRTC stream and feeds sampled frames into the existing PPE inference/incident pipeline.
-4. **Event pipeline:** camera ID, tenant/user ID and site ID accompany every event and evidence object. Existing incident suppression, review states and alerts remain in use.
-5. **Tenant isolation:** every camera, relay pairing, event and evidence operation is authorized against the signed-in user's identity. Enforce ownership in database policies and private object storage; never trust a client-supplied owner ID.
-6. **Operations:** show relay online/offline, last-seen time, stream health, reconnect status and clear setup diagnostics. Provide explicit start/stop and bounded reconnect behavior.
+- Cloudflare Quick Tunnel URLs are temporary and may change each time the launcher is restarted.
+- The Windows PC, local app, internet connection and camera network must remain online. Closing the terminal or sleeping the PC stops monitoring.
+- The local app must have its normal Python dependencies and local Supabase/auth configuration. Cloud-only Streamlit secrets are not automatically copied to the PC.
+- This first dashboard adapter supports one local RTSP stream per signed-in browser session. An NVR channel is treated as one stream; multiple channels need separate sessions/expansion work.
+- No ONVIF discovery, persistent camera credential vault, hosted relay pairing, or guaranteed remote WebRTC media gateway is implemented.
+- A Quick Tunnel is a connectivity option, not a managed production security perimeter. Keep app authentication enabled, use a strong account password, and never publish the tunnel URL.
+- No public RTSP port or router port-forwarding is required. Do not expose the camera's RTSP port directly to the internet.
 
-## Camera onboarding
+## Browser Webcam
 
-- **IP Camera:** enter a camera name and RTSP URL locally in the site relay setup. Credentials remain on the site relay; never put them in dashboard query strings, logs, browser storage or analytics.
-- **NVR/DVR:** add one channel per camera using the vendor's RTSP channel URL. Support common RTSP-compatible devices first; ONVIF discovery is optional and must run only on the local network.
-- **Browser Webcam:** retain the current browser permission and WebRTC flow as a separate source type.
+Browser Webcam remains a separate existing WebRTC flow. The RTSP panel is opt-in and does not replace or remove it.
 
-## Security requirements
+## Security notes
 
-- Outbound-only relay connectivity; no public RTSP port or router port-forwarding requirement.
-- TLS-protected relay control and media signaling, short-lived pairing tokens, token rotation and revocation.
-- Store relay secrets in the local OS secret store or a permission-restricted local configuration file; redact credentials from logs and errors.
-- Validate camera URL schemes and reject arbitrary non-RTSP protocols in the relay configuration.
-- Apply authenticated ownership checks and row-level security to camera metadata, relay registrations, events and evidence.
-- Private evidence bucket; tenant-scoped object paths and authorization on every read/write.
-- Do not add a Supabase service-role key to the browser app or site relay.
+- RTSP credentials remain in the local process memory for the active session and are not persisted by this feature.
+- The local RTSP source URL is redacted in status output by `RTSPFrameSource`.
+- The existing authenticated save pipeline is reused for events and evidence.
+- Do not add a Supabase service-role key to the browser app or local relay.
+- For production multi-user CCTV, implement short-lived relay pairing, revocation, ownership-enforced camera metadata, private media transport, and two-tenant isolation tests before broad deployment.
 
-## Delivery phases
+## Verification boundary
 
-1. **Foundation:** define camera/relay data model, threat model, ownership policies and API contract. No user-facing CCTV toggle until these exist.
-2. **Local relay prototype:** package a Windows-friendly relay service, configure one RTSP source, publish WebRTC, and expose health/diagnostic status.
-3. **Dashboard integration:** add IP Camera/NVR camera records, pairing flow, stream viewer and lifecycle controls while preserving Browser Webcam.
-4. **Detection integration:** route relay frames through the existing PPE processor with stable camera identity and incident deduplication.
-5. **Multi-tenant verification:** test two independent accounts/sites, credential redaction, RLS, private evidence access, reconnects and camera removal/revocation.
-6. **Field validation:** test real camera/NVR models, network conditions, stream stability, CPU usage and end-to-end event/evidence behavior.
-
-## Acceptance criteria
-
-- Existing Browser Webcam still works unchanged.
-- An RTSP IP camera and an NVR channel can each be added through the site relay and displayed in Live Monitoring.
-- No RTSP password is sent to or stored in the hosted dashboard.
-- Relay can be revoked; revoked pairing cannot publish or view streams.
-- One tenant cannot list, view, modify or download another tenant's camera data or evidence.
-- Stream loss is visible and recovery is bounded; it does not silently create duplicate incidents.
-- Automated tests cover URL validation, pairing authorization, ownership checks and relay health state; real hardware testing is reported separately.
-
-## Known limitations and rollout boundary
-
-The current deployed application supports browser webcam streams, not direct IP CCTV/NVR ingestion. This plan requires a new relay service, deployment and security work. Initial release should target one or a small number of RTSP streams per site; broad ONVIF vendor compatibility and large multi-camera fleets require separate capacity and interoperability testing.
+Automated tests can verify URL validation, adapter behavior, frame routing and the existing application workflows. They cannot prove compatibility with an unprovided camera/NVR, router, ISP NAT behavior, or the temporary tunnel in the user's network. A real camera stream and remote access test are still required before calling the end-to-end CCTV deployment production-ready.
