@@ -15,13 +15,13 @@ def alert_tone(severity="HIGH"):
 
     if severity == "HIGH":
         # Critical: three urgent, high-pitched pulses.
-        pattern = [(1046, 0.16), (0, 0.09), (1046, 0.16), (0, 0.09), (1318, 0.24)]
+        pattern = [(1046, 0.08), (0, 0.035), (1046, 0.08), (0, 0.035), (1318, 0.12)]
     elif severity == "LOW":
         # Resolved: two soft descending confirmation notes.
-        pattern = [(784, 0.16), (0, 0.05), (587, 0.22)]
+        pattern = [(784, 0.10), (0, 0.04), (587, 0.21)]
     else:
         # Warning: two moderate beeps.
-        pattern = [(660, 0.16), (0, 0.10), (660, 0.20)]
+        pattern = [(660, 0.10), (0, 0.05), (660, 0.20)]
 
     for frequency, duration in pattern:
         count = int(rate * duration)
