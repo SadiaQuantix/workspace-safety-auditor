@@ -1,74 +1,77 @@
 # IP CCTV and NVR/DVR integration
 
-## Multi-account camera registry
+## Account-private camera profiles
 
-Each signed-in account now has its own cloud camera-profile registry in
-Supabase (public.camera_devices). Row Level Security scopes SELECT, INSERT,
-UPDATE and DELETE to auth.uid(). Profiles contain only non-secret metadata:
-camera name, site label, device type, protocol, host/IP and optional NVR
-channel label. The full RTSP URL, username and password are deliberately never
-stored in the registry.
+Every signed-in account can register multiple IP camera and NVR/DVR channel
+profiles in Supabase. Row Level Security scopes camera profiles and remote
+status rows to auth.uid(). Full RTSP URLs and credentials are never stored in
+the camera registry.
 
-In Live Monitoring, users can register multiple camera/NVR profiles, enable or
-disable them, delete their own profiles, and select a saved profile to start a
-local stream. The RTSP URL is entered as a password field and kept only in the
-active Streamlit session. The entered host and protocol are checked against
-the selected profile before starting.
+## Remote site agent (no inbound port forwarding)
 
-The existing Browser Webcam flow remains available. Camera profiles and
-detection/evidence data are isolated per authenticated account by Supabase RLS
-and private Storage policies.
+The site agent runs on a Windows/Linux PC that can reach the camera/NVR over
+its local network. It signs into Supabase as the account owner, validates that
+the selected camera profile belongs to that account, reads RTSP locally,
+runs the existing YOLO PPE processor, and publishes annotated JPEG preview
+frames using outbound HTTPS to a private Supabase Storage bucket.
 
-## Current implementation status (2026-12-30)
+The hosted Streamlit dashboard refreshes the latest frame and status. New
+PPE incidents and evidence are uploaded under the authenticated owner's
+private evidence folder and inserted into the existing owner-scoped event and
+alert tables. No RTSP URL or camera password is uploaded.
 
-The repository contains an opt-in, site-local RTSP-to-dashboard path:
+### Setup
 
-- src/monitoring/rtsp_config.py: RTSP/RTSPS validation and redacted display values.
-- src/monitoring/rtsp_relay.py: local RTSP capture with bounded reconnect.
-- src/monitoring/local_rtsp_monitor.py: passes local RTSP frames through the existing LivePPEProcessor.
-- src/storage/camera_registry_store.py: authenticated per-account camera profile CRUD; credentials are excluded.
-- src/dashboard/app.py: private camera registry and local RTSP connection UI, enabled with WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP=1.
-- supabase/migrations/20261230133000_user_owned_cctv_camera_registry.sql: camera table and owner-only RLS policies.
-- scripts/run_cctv_remote_free.ps1: starts the local app and attempts a free Cloudflare Quick Tunnel.
+1. Install the repository and its requirements on a PC on the camera's LAN.
+2. Configure .streamlit/secrets.toml with SUPABASE_URL and the publishable
+   SUPABASE_ANON_KEY for the same project. Never use a service-role key.
+3. Sign in to the hosted Workspace Safety Auditor dashboard.
+4. Open Live Monitoring, register an IP camera or NVR channel, and select
+   its site-agent command.
+5. On the camera-site PC, pull the latest repository and run that command
+   from the repository root. The agent prompts for the account password and
+   RTSP URL using hidden terminal input.
+6. Leave the agent process and camera-site PC running. The hosted dashboard
+   will show the latest private frame and online/offline status.
 
-## Important deployment boundary
+Example:
 
-This is a multi-account metadata and data-isolation foundation, not yet a
-fully hosted multi-site CCTV relay service. The local Streamlit process must
-run on a PC that can reach the selected camera's LAN. Each signed-in browser
-session has one active local RTSP stream at a time; each account can save
-multiple camera profiles. Users at different physical sites still need their
-own site-side agent/relay and a secure authenticated media/control channel.
-The existing Streamlit Community Cloud app cannot directly reach arbitrary
-users' private home/shop/factory camera networks.
+    python scripts/run_cctv_site_agent.py --camera-id YOUR-CAMERA-PROFILE-UUID --fps 0.5
 
-## Free local deployment path
+The default publishes approximately one annotated JPEG every two seconds at
+720 px maximum width. The agent can be stopped with Ctrl+C. The browser
+dashboard uses a short-lived signed URL to display each frame. Old preview
+objects are replaced/removed by the agent. The private camera-live-frames
+bucket is owner-folder protected by Storage RLS.
 
-1. Keep the Windows PC powered on and connected to the same LAN as the camera/NVR.
-2. Start the local dashboard with WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP=1.
-3. A free Cloudflare Quick Tunnel can provide temporary HTTPS access if its POST
-   endpoint is reachable. Quick Tunnel URLs are temporary and have no uptime
-   guarantee.
-4. Sign in using the app's normal account authentication.
-5. In Live Monitoring, register a profile, then enter its RTSP URL to connect.
-6. The local process reads frames and runs YOLO PPE inference. Events and
-   evidence use the existing owner-scoped save pipeline.
+## Local RTSP viewer
 
-## Security and free-tier limitations
+The optional local Streamlit viewer remains available when
+WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP=1. It is intended for a site-local
+dashboard process. It is separate from the remote site-agent path.
 
-- No RTSP port forwarding or public camera port is required or recommended.
-- RTSP credentials remain in the active Streamlit session memory and are not
-  saved to Supabase or the camera profile.
-- Camera profile metadata, violation records, alerts and evidence use
-  account-scoped RLS/private Storage policies.
-- Cloudflare Quick Tunnel is temporary and is not a managed production security perimeter.
-- No ONVIF discovery, multi-camera simultaneous inference per session,
-  unattended relay pairing/revocation, or hosted media gateway is implemented.
-- A physical camera/NVR and remote browser test are still required for
-  end-to-end acceptance. Automated tests cannot verify a real camera, ISP NAT,
-  router or Cloudflare tunnel behavior.
+## Transport and free-tier limits
+
+- This remote path is a low-rate near-live JPEG preview, not continuous
+  full-motion video or audio/WebRTC. The dashboard updates every few seconds.
+- Every site needs an always-on PC on the camera LAN and a compatible RTSP
+  stream. No inbound router port is opened.
+- YOLO runs on the site PC. The trained weights file must be present locally;
+  it is not included in this repository.
+- Supabase free-tier storage, egress and request quotas apply. This is not
+  unlimited free video hosting; reduce FPS/resolution or stop agents when
+  not needed.
+- Camera credentials are entered into the agent's hidden terminal prompt and
+  kept in process memory only. They are not persisted in the cloud.
+- Multiple camera profiles are supported per account; run one agent process
+  per active camera for simultaneous remote previews. CPU, network and quota
+  usage increase with each camera.
+- No ONVIF auto-discovery, continuous video playback, audio, mobile push
+  notifications, remote PTZ controls, unattended agent service installation,
+  or hosted media gateway is implemented.
+- Real end-to-end acceptance still requires a physical RTSP camera/NVR and
+  a remote browser test. CI cannot emulate a user's camera, NAT, router, or ISP.
 
 ## Browser Webcam
 
-Browser Webcam remains a separate existing WebRTC flow and is not removed by
-the optional local RTSP panel.
+Browser Webcam remains a separate WebRTC flow and is not removed.
