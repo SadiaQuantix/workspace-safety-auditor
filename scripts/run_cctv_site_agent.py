@@ -117,7 +117,7 @@ def main() -> int:
         if not user:
             raise RuntimeError("Supabase login did not return a user.")
     except Exception as exc:
-        print(f"Sign-in failed: {type(exc).__name__}")
+        print(f"Sign-in failed: {type(exc).__name__}: {str(exc)[:240]}")
         return 2
 
     owner_id = str(user.id)
