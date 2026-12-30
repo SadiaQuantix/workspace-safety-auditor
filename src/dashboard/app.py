@@ -1706,7 +1706,8 @@ def worker_registry_page():
         "Local employee directory. Registration does not identify a person automatically "
         "in camera footage; employee IDs must only be assigned after a verified match."
     )
-    registry_file = USER_DATA_DIR / "private_workers" / "worker_registry.csv"
+    registry_root = globals().get("USER_DATA_DIR", ROOT)
+    registry_file = Path(registry_root) / "private_workers" / "worker_registry.csv"
     try:
         workers = list_workers(registry_file)
     except (OSError, csv.Error) as exc:
