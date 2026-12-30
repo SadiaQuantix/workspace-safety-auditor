@@ -1230,6 +1230,8 @@ def _local_rtsp_panel():
             language="powershell",
         )
         st.caption("Run this on the camera-site PC after git pull. The agent asks for your account login and RTSP URL securely in the terminal; do not paste camera passwords into chat.")
+        st.caption("No physical camera? Test the private remote transport first with this synthetic stream:")
+        st.code(f'python scripts/run_cctv_site_agent.py --camera-id "{agent_profile}" --fps 0.5 --test-pattern', language="powershell")
         with st.expander("Manage saved camera profiles"):
             profile_to_manage = st.selectbox(
                 "Profile to manage",
