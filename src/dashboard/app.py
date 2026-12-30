@@ -35,6 +35,7 @@ from alerts.alert_history import action_history, append_action
 from monitoring.camera_recovery import BrowserRecovery
 from monitoring.evidence_naming import build_evidence_filename
 from storage import supabase_store, user_auth
+from storage import camera_registry_store
 from storage.sync_queue import SyncQueue
 from monitoring.live_camera import LivePPEProcessor
 from monitoring.local_rtsp_monitor import LocalRTSPMonitor
@@ -1155,56 +1156,159 @@ def _webrtc_rtc_configuration():
 
 
 def _local_rtsp_panel():
-    """Optional site-local RTSP/NVR input; disabled on hosted deployments by default."""
+    """Per-account CCTV profile registry with session-only RTSP credentials."""
     if os.environ.get("WORKSPACE_SAFETY_ENABLE_LOCAL_RTSP") != "1":
         return
 
-    st.subheader("IP Camera / NVR / DVR (local RTSP)")
+    st.subheader("My IP Cameras / NVR / DVR")
     st.caption(
-        "This mode runs on the PC that can reach the camera's LAN. Enter one RTSP "
-        "stream URL (for an NVR, use the channel-specific RTSP URL). Credentials "
-        "are kept in this browser session only and are never written to the camera registry."
+        "Camera profiles are saved privately to your signed-in account. Each account "
+        "can manage its own camera list. RTSP usernames/passwords and full stream URLs "
+        "are never saved; they stay in this browser session only."
     )
-    if st.session_state.pop("_clear_local_rtsp_url", False):
-        st.session_state["local_rtsp_url_input"] = ""
 
-    with st.form("local_rtsp_start_form"):
-        camera_name = st.text_input("Camera / NVR channel name", value="Site CCTV")
-        rtsp_url = st.text_input(
-            "RTSP stream URL",
-            type="password",
-            key="local_rtsp_url_input",
-            placeholder="rtsp://username:password@camera-ip:554/stream-path",
-        )
-        start_requested = st.form_submit_button("Connect and start PPE monitoring")
-
-    if start_requested:
-        if st.session_state.get("local_rtsp_monitor") is not None:
-            st.warning("Stop the current local RTSP stream before connecting another camera.")
-        elif not rtsp_url.strip():
-            st.error("Enter the RTSP URL for the IP camera or NVR channel.")
-        else:
+    with st.expander("Register a camera or NVR channel", expanded=False):
+        with st.form("account_camera_register_form"):
+            new_name = st.text_input("Camera name", placeholder="Shop entrance")
+            new_site = st.text_input("Site / location", placeholder="Main shop")
+            new_kind = st.selectbox(
+                "Device type", ["IP camera", "NVR / DVR"],
+                format_func=lambda value: value,
+            )
+            new_protocol = st.selectbox("Stream protocol", ["rtsp", "rtsps"])
+            new_host = st.text_input("Camera/NVR host or IP (no credentials or path)", placeholder="192.168.1.50")
+            new_channel = st.text_input("NVR channel (optional)", placeholder="Channel 1")
+            save_profile = st.form_submit_button("Save private camera profile")
+        if save_profile:
             try:
-                monitor = LocalRTSPMonitor(
-                    rtsp_url,
-                    model_path=str(MODEL_PATH),
-                    project_root=str(ROOT),
-                    evidence_dir=str(EVIDENCE_DIR / "local_rtsp"),
-                    camera_name=camera_name.strip() or "Site CCTV",
-                    camera_id=f"local-rtsp-{uuid.uuid4().hex[:10]}",
+                camera_registry_store.save_camera(
+                    name=new_name,
+                    site_label=new_site,
+                    source_kind="nvr_dvr" if new_kind == "NVR / DVR" else "ip_camera",
+                    protocol=new_protocol,
+                    endpoint_host=new_host,
+                    channel_label=new_channel,
                 )
-                st.session_state["local_rtsp_monitor"] = monitor
-                st.session_state["local_rtsp_camera_name"] = camera_name.strip() or "Site CCTV"
-                st.session_state["_clear_local_rtsp_url"] = True
+                st.success("Camera profile saved to your private account.")
                 st.rerun()
-            except (ValueError, OSError, RuntimeError) as exc:
-                st.error(f"Could not start local CCTV: {exc}")
+            except Exception as exc:
+                st.error(f"Could not save camera profile: {str(exc)[:220]}")
+
+    try:
+        profiles = camera_registry_store.list_cameras()
+    except Exception as exc:
+        st.error(f"Could not load your private camera profiles: {str(exc)[:220]}")
+        return
+
+    if not profiles:
+        st.info("No camera profiles registered yet. Add your IP camera or NVR channel above.")
+        return
+
+    st.dataframe(
+        [{
+            "Camera": item["name"],
+            "Site": item.get("site_label") or "—",
+            "Type": "NVR / DVR" if item["source_kind"] == "nvr_dvr" else "IP Camera",
+            "Protocol": str(item["protocol"]).upper(),
+            "Host": item.get("endpoint_host") or "Not set",
+            "Channel": item.get("channel_label") or "—",
+            "Enabled": bool(item["enabled"]),
+        } for item in profiles],
+        hide_index=True,
+        use_container_width=True,
+    )
+
+    active_profile = next(
+        (item for item in profiles if item["id"] == st.session_state.get("local_rtsp_profile_id")),
+        None,
+    )
+    with st.expander("Connect a registered camera", expanded=active_profile is None):
+        enabled_profiles = [item for item in profiles if item["enabled"]]
+        if not enabled_profiles:
+            st.warning("All saved camera profiles are disabled. Enable one before connecting.")
+        else:
+            profile_ids = [item["id"] for item in enabled_profiles]
+            selected_id = st.selectbox(
+                "Select your camera",
+                profile_ids,
+                format_func=lambda value: next(
+                    f"{item['name']} — {item.get('site_label') or item['source_kind']}"
+                    for item in enabled_profiles if item["id"] == value
+                ),
+                key="local_rtsp_selected_profile",
+            )
+            selected_profile = next(item for item in enabled_profiles if item["id"] == selected_id)
+            if st.session_state.pop("_clear_local_rtsp_url", False):
+                st.session_state["local_rtsp_url_input"] = ""
+            with st.form("local_rtsp_start_form"):
+                rtsp_url = st.text_input(
+                    "RTSP stream URL (credentials are not saved)",
+                    type="password",
+                    key="local_rtsp_url_input",
+                    placeholder="rtsp://username:password@camera-ip:554/stream-path",
+                )
+                start_requested = st.form_submit_button("Connect and start PPE monitoring")
+            if start_requested:
+                if st.session_state.get("local_rtsp_monitor") is not None:
+                    st.warning("Stop the current stream before connecting another camera in this browser session.")
+                elif not rtsp_url.strip():
+                    st.error("Enter the RTSP URL for the selected camera/NVR channel.")
+                else:
+                    try:
+                        from monitoring.rtsp_config import parse_rtsp_source
+                        parsed = parse_rtsp_source(rtsp_url)
+                        expected_host = str(selected_profile.get("endpoint_host") or "").strip().strip("[]").casefold()
+                        if expected_host and parsed.host.strip("[]").casefold() != expected_host:
+                            raise ValueError("The RTSP URL host does not match the selected saved camera profile.")
+                        if parsed.scheme != selected_profile["protocol"]:
+                            raise ValueError("The RTSP URL protocol does not match the saved camera profile.")
+                        monitor = LocalRTSPMonitor(
+                            rtsp_url,
+                            model_path=str(MODEL_PATH),
+                            project_root=str(ROOT),
+                            evidence_dir=str(EVIDENCE_DIR / "local_rtsp" / str(selected_profile["id"])),
+                            camera_name=selected_profile["name"],
+                            camera_id=str(selected_profile["id"]),
+                        )
+                        st.session_state["local_rtsp_monitor"] = monitor
+                        st.session_state["local_rtsp_camera_name"] = selected_profile["name"]
+                        st.session_state["local_rtsp_profile_id"] = selected_profile["id"]
+                        st.session_state["_clear_local_rtsp_url"] = True
+                        st.rerun()
+                    except (ValueError, OSError, RuntimeError) as exc:
+                        st.error(f"Could not start local CCTV: {str(exc)[:220]}")
+
+    with st.expander("Manage saved camera profiles", expanded=False):
+        profile_to_manage = st.selectbox(
+            "Profile",
+            [item["id"] for item in profiles],
+            format_func=lambda value: next(item["name"] for item in profiles if item["id"] == value),
+            key="camera_profile_manage",
+        )
+        managed = next(item for item in profiles if item["id"] == profile_to_manage)
+        c1, c2 = st.columns(2)
+        if c1.button("Disable profile" if managed["enabled"] else "Enable profile", key="camera_profile_toggle"):
+            try:
+                camera_registry_store.set_camera_enabled(profile_to_manage, not managed["enabled"])
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Could not update camera profile: {str(exc)[:180]}")
+        if c2.button("Delete profile", key="camera_profile_delete", disabled=(
+            st.session_state.get("local_rtsp_profile_id") == profile_to_manage
+        )):
+            try:
+                camera_registry_store.delete_camera(profile_to_manage)
+                st.success("Camera profile deleted from your account.")
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Could not delete camera profile: {str(exc)[:180]}")
 
     monitor = st.session_state.get("local_rtsp_monitor")
     if monitor is None:
         st.info(
-            "No IP camera is connected. This option is intentionally hidden on the "
-            "hosted Streamlit deployment; run the app on a PC inside the camera network."
+            "No camera stream is active in this browser session. Saved camera profiles "
+            "belong only to your account. The local app must run on a PC that can reach "
+            "the selected camera's LAN."
         )
         return
 
@@ -1214,6 +1318,7 @@ def _local_rtsp_panel():
         monitor.close()
         st.session_state.pop("local_rtsp_monitor", None)
         st.session_state.pop("local_rtsp_camera_name", None)
+        st.session_state.pop("local_rtsp_profile_id", None)
         st.rerun()
 
     @st.fragment(run_every="1s")
@@ -1252,7 +1357,6 @@ def _local_rtsp_panel():
             st.error(f"Local CCTV monitor error: {type(exc).__name__}")
 
     local_rtsp_live_view()
-
 
 def live_monitoring_page():
     st.header("Live Camera Monitoring")
