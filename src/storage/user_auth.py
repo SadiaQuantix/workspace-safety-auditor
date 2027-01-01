@@ -126,6 +126,34 @@ def sign_out() -> None:
 
 
 def auth_gate() -> str | None:
+    # Login renders before the dashboard theme is loaded, so give it its own
+    # high-contrast palette and explicitly style nested Streamlit button labels.
+    st.markdown(
+        """
+        <style>
+        .stApp { background:#f3f6fb !important; color:#172b4d !important; }
+        .stApp h1, .stApp h2, .stApp p, .stApp label,
+        .stApp [data-testid="stMarkdownContainer"] { color:#172b4d !important; }
+        .stApp [data-testid="stTabs"] button[role="tab"],
+        .stApp [data-testid="stTabs"] button[role="tab"] * {
+            color:#334155 !important; font-weight:650 !important;
+        }
+        .stApp [data-testid="stButton"] button,
+        .stApp [data-testid="stButton"] button *,
+        .stApp [data-testid="stFormSubmitButton"] button,
+        .stApp [data-testid="stFormSubmitButton"] button * {
+            color:#ffffff !important; background:#1d4ed8 !important;
+            border-color:#1d4ed8 !important; font-weight:700 !important;
+            opacity:1 !important;
+        }
+        .stApp [data-testid="stTextInput"] input {
+            color:#172b4d !important; background:#ffffff !important;
+            border-color:#cbd5e1 !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
     st.title("Workspace Safety Auditor")
     st.subheader("Private account sign-in")
     if not is_configured():
