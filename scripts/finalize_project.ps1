@@ -53,13 +53,19 @@ if (-not $NeedsBuild) {
 }
 if (-not $NeedsBuild) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $ZipCheck = [System.IO.Compression.ZipFile]::OpenRead($Archive)
+    $ZipCheck = $null
     try {
+        $ZipCheck = [System.IO.Compression.ZipFile]::OpenRead($Archive)
         $Entries = @($ZipCheck.Entries | ForEach-Object { $_.FullName })
         foreach ($Required in $RequiredEntries) {
             if ($Entries -notcontains $Required) { $NeedsBuild = $true; break }
         }
-    } finally { $ZipCheck.Dispose() }
+    } catch {
+        Write-Warning "Existing CCTV archive is unreadable; it will be rebuilt."
+        $NeedsBuild = $true
+    } finally {
+        if ($ZipCheck) { $ZipCheck.Dispose() }
+    }
 }
 if ($NeedsBuild) {
     & (Join-Path $PSScriptRoot "build_cctv_connector.ps1")
