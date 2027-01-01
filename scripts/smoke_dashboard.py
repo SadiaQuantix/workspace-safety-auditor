@@ -40,6 +40,7 @@ def main() -> None:
         sys.path.insert(0, str(root / "src"))
         try:
             from storage import supabase_store, user_auth
+            from storage import camera_registry_store, camera_live_store
             import ultralytics
             diagnostic = {
                 "url_configured": False, "key_configured": False,
@@ -55,6 +56,8 @@ def main() -> None:
                 patch.object(user_auth, "auth_gate", return_value="smoke-test-user"),
                 patch.object(ultralytics, "YOLO", side_effect=AssertionError("Inference is outside the dashboard-render smoke test.")),
                 patch.object(user_auth, "is_configured", return_value=False),
+                patch.object(camera_registry_store, "list_cameras", return_value=[]),
+                patch.object(camera_live_store, "list_live_cameras", return_value=[]),
                 patch.object(supabase_store, "is_configured", return_value=False),
                 patch.object(supabase_store, "test_connection", return_value=diagnostic),
                 patch.object(streamlit_webrtc, "webrtc_streamer", return_value=stopped_stream),
