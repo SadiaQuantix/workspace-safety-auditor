@@ -25,7 +25,7 @@ $PyArgs = @(
     "--noconfirm", "--clean", "--onedir",
     "--name", "WorkspaceSafetyCCTV",
     "--distpath", $Dist, "--workpath", $Work,
-    "--add-data", "$Model;$ModelRelative",
+    "--add-data", "$Model;$(Split-Path -Parent $ModelRelative)",
     "--add-data", "$(Join-Path $Root 'src');src",
     "--paths", (Join-Path $Root "src"),
     "--collect-all", "ultralytics",
