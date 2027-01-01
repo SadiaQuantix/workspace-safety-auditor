@@ -199,17 +199,24 @@ st.markdown(
       color: var(--safety-ink) !important;
     }}
     .stApp [data-testid="stButton"] button,
+    .stApp [data-testid="stButton"] button *,
     .stApp [data-testid="stDownloadButton"] button,
-    .stApp [data-testid="stFormSubmitButton"] button {{
+    .stApp [data-testid="stDownloadButton"] button *,
+    .stApp [data-testid="stFormSubmitButton"] button,
+    .stApp [data-testid="stFormSubmitButton"] button * {{
       color: var(--safety-ink) !important; background: var(--safety-surface) !important;
-      border: 1px solid var(--safety-border) !important; font-weight: 650 !important;
+      border: 1px solid var(--safety-border) !important; font-weight: 700 !important;
+      opacity: 1 !important; text-shadow: none !important;
     }}
     .stApp [data-testid="stButton"] button[kind="primary"],
-    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"] {{
+    .stApp [data-testid="stButton"] button[kind="primary"] *,
+    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"],
+    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"] * {{
       color: #ffffff !important; background: var(--safety-blue) !important;
       border-color: var(--safety-blue) !important;
     }}
-    .stApp [data-testid="stButton"] button:disabled {{ color: #788493 !important; }}
+    .stApp [data-testid="stButton"] button:disabled,
+    .stApp [data-testid="stButton"] button:disabled * {{ color: #788493 !important; }}
     .stApp input, .stApp textarea, .stApp [data-baseweb="select"] > div {{
       color: var(--safety-ink) !important; background: var(--safety-surface) !important;
       border-color: var(--safety-border) !important;
