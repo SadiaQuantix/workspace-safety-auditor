@@ -6,11 +6,18 @@ from pathlib import Path
 from threading import Lock
 import uuid
 import time
+from importlib.metadata import PackageNotFoundError
 
 import av
 import cv2
 import numpy as np
-from streamlit_webrtc import VideoProcessorBase
+try:
+    from streamlit_webrtc import VideoProcessorBase
+except PackageNotFoundError:
+    # The standalone CCTV agent does not need Streamlit's browser component.
+    # PyInstaller bundles streamlit-webrtc but may omit Streamlit distribution metadata.
+    class VideoProcessorBase:
+        pass
 from ultralytics import YOLO
 
 from .evidence_naming import build_evidence_filename
