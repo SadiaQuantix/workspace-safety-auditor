@@ -19,6 +19,7 @@ Write-Host ("Model: {0} ({1:N2} MB)" -f $Model, ($ModelSize / 1MB))
 if ($LASTEXITCODE -ne 0) { throw "Could not install PyInstaller." }
 $Dist = Join-Path $Root "build\cctv_connector"
 $Work = Join-Path $Root "build\pyinstaller_work"
+if (Test-Path $Dist) { Remove-Item $Dist -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 $ModelRelative = "outputs\runs\ppe_yolo11n_full\weights\best.pt"
 $PyArgs = @(
@@ -32,6 +33,10 @@ $PyArgs = @(
     "--collect-all", "cv2",
     "--collect-all", "av",
     "--collect-all", "supabase",
+    "--collect-all", "streamlit_webrtc",
+    "--copy-metadata", "streamlit",
+    "--copy-metadata", "ultralytics",
+    "--copy-metadata", "supabase",
     "--collect-all", "torch",
     "--collect-all", "torchvision",
     "--hidden-import", "monitoring.local_rtsp_monitor",
@@ -43,11 +48,26 @@ $PyArgs = @(
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed. No package was created." }
 $Bundle = Join-Path $Dist "WorkspaceSafetyCCTV"
 $Readme = Join-Path $Bundle "FIRST_RUN.txt"
+$ConfigDir = Join-Path $Bundle ".streamlit"
+New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
+@'
+# Copy this file to .streamlit/secrets.toml and replace the placeholders.
+SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+SUPABASE_ANON_KEY = "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
+'@ | Set-Content -Encoding UTF8 (Join-Path $ConfigDir "secrets.example.toml")
 @'
 WORKSPACE SAFETY AUDITOR — CCTV SITE CONNECTOR
 
-This is a portable packaged connector, not yet a guided consumer installer.
+This is a portable packaged connector, not a guided installer.
 The package includes the trained PPE model.
+
+BEFORE FIRST RUN:
+1. Open the .streamlit folder beside this EXE.
+2. Copy secrets.example.toml and rename the copy to secrets.toml.
+3. Enter your Workspace Safety Auditor Supabase project URL and publishable/anon key.
+   Never use a service-role/secret key. These are project settings, not your login.
+4. Start the EXE with the camera profile ID shown in the CCTV dashboard.
+5. Sign in with your own Workspace Safety Auditor account when prompted.
 
 The current agent still requires a camera profile ID and account sign-in.
 Keep this Windows PC on the same local network as the camera/NVR and connected
