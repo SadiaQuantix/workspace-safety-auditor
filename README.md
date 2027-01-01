@@ -134,3 +134,8 @@ See [Field evaluation](docs/FIELD_EVALUATION.md) for an evaluation procedure. Th
 ## Author
 
 **SadiaQuantix** · [GitHub profile](https://github.com/SadiaQuantix)
+
+
+## CCTV connector packaging
+
+The Windows connector build includes a local ONVIF WS-Discovery helper (`DiscoverONVIFCameras.exe`), a first-run launcher, and an optional Inno Setup 6 guided installer (`installer/WorkspaceSafetyCCTV.iss`). The installer EXE is generated only when Inno Setup 6 is installed on the Windows build PC. The dashboard also supports Professional Blue, Emerald, and Violet themes.
