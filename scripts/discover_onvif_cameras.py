@@ -59,6 +59,7 @@ def discover(timeout: float = 3.0, interface_ip: str = "0.0.0.0") -> list[dict]:
             if address.version != 4:
                 raise ValueError("Only IPv4 LAN discovery is supported")
             membership = socket.inet_aton(GROUP[0]) + socket.inet_aton(interface_ip)
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(interface_ip))
             sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
         sock.settimeout(float(timeout))
         message = PROBE.format(message_id=uuid.uuid4())
