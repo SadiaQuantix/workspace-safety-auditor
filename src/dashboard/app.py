@@ -1280,7 +1280,7 @@ def _local_rtsp_panel():
     )
 
     if not local_rtsp_enabled:
-        st.info("Customer-friendly one-click connector installation is not ready yet. The currently available remote connector still needs a technical manual setup on a PC at the camera site.")
+        st.info("The Windows connector must run on a PC at the camera site. The repository now includes a guided Windows installer recipe and a local ONVIF discovery helper; the installer must be built on Windows first. This hosted dashboard cannot install software or scan your private LAN.")
         with st.expander("Advanced: manual site connector setup (temporary)", expanded=False):
             agent_profile = st.selectbox(
                 "Choose registered camera",
@@ -1892,7 +1892,7 @@ def cctv_page():
 4. **Camera access:** Keep the camera/NVR IP address, RTSP port, channel number and camera login ready. Use a dedicated read-only camera account where supported.
 5. **Keep the connector PC on:** The PC must remain powered on and connected while remote monitoring is required.
 """)
-        st.info("A normal browser tab cannot directly reach a private home/shop CCTV network. A small site connector must run on a PC inside that network. The current connector still requires a one-time manual setup; a one-click installer and automatic model delivery are not yet available.")
+        st.info("A normal browser tab cannot directly reach a private home/shop CCTV network. A small site connector must run on a PC inside that network. A guided Windows installer recipe and local ONVIF discovery helper are included in the repository; the installer must be built on the Windows site PC before installation.")
     with st.expander("How to find your RTSP stream", expanded=False):
         st.markdown("""
 - Check the camera/NVR manufacturer app, web settings or manual for **RTSP** details.
