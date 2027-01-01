@@ -130,6 +130,7 @@ See [Field evaluation](docs/FIELD_EVALUATION.md) for an evaluation procedure. Th
 - [IP CCTV and NVR/DVR integration status](docs/CCTV_INTEGRATION.md)
 - [Portfolio demo walkthrough](docs/DEMO.md)
 - [Field evaluation procedure](docs/FIELD_EVALUATION.md)
+- [Portfolio summary and LinkedIn post draft](docs/PORTFOLIO.md)
 
 ## Author
 
