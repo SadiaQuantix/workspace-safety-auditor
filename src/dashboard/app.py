@@ -217,9 +217,18 @@ st.markdown(
     }}
     .stApp [data-testid="stButton"] button:disabled,
     .stApp [data-testid="stButton"] button:disabled * {{ color: #788493 !important; }}
-    .stApp input, .stApp textarea, .stApp [data-baseweb="select"] > div {{
+    .stApp input, .stApp textarea, .stApp [data-baseweb="select"] > div,
+    .stApp [data-baseweb="input"] > div {{
       color: var(--safety-ink) !important; background: var(--safety-surface) !important;
       border-color: var(--safety-border) !important;
+    }}
+    .stApp input::placeholder, .stApp textarea::placeholder {{
+      color: var(--safety-muted) !important; opacity: 1 !important;
+    }}
+    .stApp [data-baseweb="select"] *, .stApp [role="listbox"] *,
+    .stApp [role="option"], .stApp [data-testid="stRadio"] label,
+    .stApp [data-testid="stCheckbox"] label {{
+      color: var(--safety-ink) !important;
     }}
     .stApp [data-testid="stTabs"] button[role="tab"] {{ color: var(--safety-muted) !important; }}
     .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
