@@ -5,7 +5,8 @@
 3. Confirm `models/best.pt` is present.
 4. Start the app with `streamlit run src/dashboard/app.py`.
 5. Run `python scripts/run_checks.py` in the development environment.
-6. Run `python scripts/smoke_dashboard.py` to render all eight pages in a temporary local copy. The smoke test uses a stopped camera component and disables cloud calls. A browser and physical camera are still needed to verify live video.
+6. Run `python scripts/smoke_dashboard.py` to render all eight pages in a temporary local copy. The smoke test uses a stopped camera component and disables cloud calls. A browser is needed to verify WebRTC; physical RTSP acceptance needs a compatible camera/NVR.
+7. Create a complete release archive with `python scripts/package_release.py --output outputs/releases/workspace_safety_auditor.zip`. The archive includes the trained model from the canonical training-run path (or `models/best.pt` fallback), CCTV connector source, installer recipe, migrations, tests and docs. It refuses to overwrite an existing archive.
 
 ## Hosting notes
 
