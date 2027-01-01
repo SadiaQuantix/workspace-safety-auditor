@@ -22,6 +22,7 @@ FIXED_FILES = (
     "docs/DEMO.md",
     "docs/CCTV_INTEGRATION.md",
     "docs/LOCAL_RTSP_RELAY.md",
+    "docs/PORTFOLIO.md",
     "installer/WorkspaceSafetyCCTV.iss",
     "supabase/migrations/20261230082847_user_owned_cctv_camera_registry.sql",
     "supabase/migrations/20261230084247_account_scoped_remote_cctv_frame_relay.sql",
