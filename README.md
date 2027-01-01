@@ -21,7 +21,7 @@ The hosted dashboard requires an individual account. Use your own authorized acc
 - **Image Detection** — analyze an image and inspect annotated PPE detections.
 - **Video Analysis** — process recorded video, review annotated output and export anonymous track observations.
 - **Laptop Webcam** — browser-based webcam monitoring with camera permissions and WebRTC.
-- **IP CCTV / NVR** — separate CCTV tab for account-private camera profiles and remote near-live previews through a site-side connector. A portable Windows packaging script is available; a guided installer and automatic model download are not yet available. See the CCTV guide.
+- **IP CCTV / NVR** — separate CCTV tab for account-private camera profiles, ONVIF LAN discovery, RTSP/RTSPS site connector, and owner-private near-live previews. The Windows build script creates a portable ZIP and, when Inno Setup 6 is installed, a guided installer. See the CCTV guide.
 - **Evidence Review** — inspect potential incidents and record human review decisions.
 - **Worker Registry** — maintain manually verified worker profiles.
 - **Alert Center** — filter alerts and track operator actions.
@@ -75,7 +75,7 @@ python -m pip install -r requirements-dev.txt
 streamlit run src/dashboard/app.py
 ```
 
-The dashboard expects the trained model at `models/best.pt` (or the configured local training-run path). Model weights and datasets are not included in this repository. Follow [Local deployment](docs/DEPLOYMENT.md) for additional setup notes. To enable local IP CCTV/NVR input, use the opt-in launcher `scripts/run_cctv_remote_free.ps1`; read [CCTV integration notes](docs/CCTV_INTEGRATION.md) first. This runs the app on the PC connected to the camera network, not on Streamlit Community Cloud.
+The dashboard expects the trained model at `models/best.pt` (or the configured local training-run path). Model weights and datasets are not included in this repository. Follow [Local deployment](docs/DEPLOYMENT.md) for additional setup notes. To connect IP CCTV/NVR, first register a camera profile in the separate CCTV tab. Build the Windows site connector with `powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\build_cctv_connector.ps1` on a Windows PC with the trained model and project dependencies; read [CCTV integration notes](docs/CCTV_INTEGRATION.md) first. The connector must run on a PC that can reach the camera LAN; Streamlit Community Cloud cannot reach a private camera network.
 
 ## Configuration
 
@@ -109,7 +109,7 @@ The model smoke test and pipeline benchmark require local validation images and 
 
 A suggested presentation sequence is documented in [Portfolio demo](docs/DEMO.md). It covers image analysis, recorded-video review, live camera monitoring (when available), reports and limitations.
 
-**Screenshots and demo media:** No verified application screenshots or demo video are currently stored in this repository. Add only genuine captures from the running application, with personal data and credentials removed. See the demo guide before recording.
+**Screenshots and demo media:** No verified application screenshots or finished demo video are currently stored in this repository. The demo guide includes a recording sequence and a synthetic CCTV transport demonstration that does not require a physical camera. Only genuine captures from the running application should be published, with personal data and credentials removed.
 
 ## Limitations and responsible use
 
@@ -138,4 +138,4 @@ See [Field evaluation](docs/FIELD_EVALUATION.md) for an evaluation procedure. Th
 
 ## CCTV connector packaging
 
-The Windows connector build includes a local ONVIF WS-Discovery helper (`DiscoverONVIFCameras.exe`), a first-run launcher, and an optional Inno Setup 6 guided installer (`installer/WorkspaceSafetyCCTV.iss`). The installer EXE is generated only when Inno Setup 6 is installed on the Windows build PC. The dashboard also supports Professional Blue, Emerald, and Violet themes.
+The Windows connector build includes the trained PPE model, local ONVIF WS-Discovery helper (`DiscoverONVIFCameras.exe`), first-run instructions, and a launcher. An Inno Setup 6 installer (`installer/WorkspaceSafetyCCTV.iss`) is compiled when Inno Setup 6 is installed on the Windows build PC. Physical camera hardware is not required for the dashboard or synthetic transport test; real RTSP acceptance requires a compatible camera/NVR and site LAN.
