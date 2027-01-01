@@ -18,9 +18,9 @@ No inbound router port-forwarding is required. A browser running on the hosted S
 
 1. Sign in to Workspace Safety Auditor and open **CCTV**.
 2. Read the network and compatibility checklist, then register the camera/NVR profile.
-3. On a PC connected to the same local network, install the project and its Python requirements.
-4. Configure the PC's local `.streamlit/secrets.toml` with the same Supabase project URL and publishable `SUPABASE_ANON_KEY`. Never use a service-role key.
-5. Run the site agent from the project folder. It authenticates the user, checks ownership of the selected camera profile, then asks for the RTSP URL using hidden terminal input.
+3. On a PC connected to the same local network, install the portable connector ZIP (or use the project Python setup).
+4. For the portable EXE, copy `.streamlit/secrets.example.toml` to `.streamlit/secrets.toml` beside the EXE, then enter the Supabase project URL and publishable/anon key. The EXE checks this external config; it does not contain account credentials. Never use a service-role key. For the Python setup, use the project's existing `.streamlit/secrets.toml`.
+5. Run the site agent with the camera profile ID. It authenticates the user, checks ownership of the selected camera profile, then asks for the RTSP URL using hidden terminal input.
 6. Keep the site agent and PC running. The CCTV tab shows online/offline state, latest annotated preview, and active model observations.
 
 Example command (advanced/manual setup only):
