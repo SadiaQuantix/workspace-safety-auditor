@@ -91,6 +91,8 @@ Never share your camera password or RTSP URL. The stream URL is entered locally
 and is not sent to the hosted dashboard. Keep this PC powered on while monitoring.
 
 Remote display is a low-rate JPEG preview, not continuous video/audio streaming.
+
+Use Discover-CCTV-Cameras.cmd to list ONVIF devices on this same LAN. Discovery does not log in or configure RTSP; cameras without ONVIF discovery must be entered manually.
 '@ | Set-Content -Encoding UTF8 $Readme
 @'
 @echo off
@@ -104,6 +106,11 @@ if "%CAMERA_ID%"=="" (
 "%~dp0WorkspaceSafetyCCTV.exe" --camera-id "%CAMERA_ID%" --fps 0.5
 pause
 '@ | Set-Content -Encoding ASCII (Join-Path $Bundle "Start-CCTV-Connector.cmd")
+@'
+@echo off
+"%~dp0DiscoverONVIFCameras.exe" %*
+pause
+'@ | Set-Content -Encoding ASCII (Join-Path $Bundle "Discover-CCTV-Cameras.cmd")
 $Iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
 if ($Iscc) {
     & $Iscc.Source (Join-Path $Root "installer\WorkspaceSafetyCCTV.iss")
