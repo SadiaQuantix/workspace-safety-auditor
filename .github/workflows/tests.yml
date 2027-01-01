@@ -30,6 +30,7 @@ jobs:
           $scripts = @(
             "scripts/build_cctv_connector.ps1",
             "scripts/verify_cctv_connector.ps1",
+            "scripts/finalize_project.ps1",
             "scripts/discover_onvif_cameras.py"
           ) | Where-Object { $_.EndsWith(".ps1") }
           foreach ($script in $scripts) {
