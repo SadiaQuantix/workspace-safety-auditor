@@ -20,6 +20,9 @@ import av
 from supabase import create_client
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+# Bundled resources are read from _MEIPASS; generated evidence must live beside
+# the EXE so it survives upgrades and is not written into PyInstaller internals.
+APP_ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
@@ -169,7 +172,7 @@ def main() -> int:
         print("PPE model not found. Restore the project model file before starting the agent.")
         return 2
 
-    evidence_dir = ROOT / "outputs" / "violations" / "remote_agent_evidence" / str(profile["id"])
+    evidence_dir = APP_ROOT / "outputs" / "violations" / "remote_agent_evidence" / str(profile["id"])
     monitor = None
     object_path = None
     published = 0
@@ -180,7 +183,7 @@ def main() -> int:
         if args.test_pattern:
             monitor = TestPatternMonitor(
                 model_path=str(model_path),
-                project_root=str(ROOT),
+                project_root=str(APP_ROOT),
                 evidence_dir=str(evidence_dir),
                 camera_name=profile["name"] + " (TEST)",
                 camera_id=str(profile["id"]),
