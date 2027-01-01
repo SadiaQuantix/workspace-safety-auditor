@@ -146,9 +146,20 @@ def auth_gate() -> str | None:
             border-color:#1d4ed8 !important; font-weight:700 !important;
             opacity:1 !important;
         }
-        .stApp [data-testid="stTextInput"] input {
+        .stApp [data-testid="stTextInput"] input,
+        .stApp [data-testid="stTextArea"] textarea,
+        .stApp [data-testid="stNumberInput"] input,
+        .stApp [data-baseweb="select"] > div,
+        .stApp [data-baseweb="input"] > div {
             color:#172b4d !important; background:#ffffff !important;
             border-color:#cbd5e1 !important;
+        }
+        .stApp input::placeholder, .stApp textarea::placeholder {
+            color:#64748b !important; opacity:1 !important;
+        }
+        .stApp [data-baseweb="select"] *,
+        .stApp [role="listbox"] *, .stApp [role="option"] {
+            color:#172b4d !important;
         }
         </style>
         """,
