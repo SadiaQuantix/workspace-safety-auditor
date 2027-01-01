@@ -18,9 +18,9 @@ No inbound router port-forwarding is required. A browser running on the hosted S
 
 1. Sign in to Workspace Safety Auditor and open **CCTV**.
 2. Read the network and compatibility checklist, then register the camera/NVR profile.
-3. On a PC connected to the same local network, install the portable connector ZIP (or use the project Python setup).
+3. On a PC connected to the same local network, run the guided `WorkspaceSafetyCCTV-Setup.exe` installer when it has been compiled with Inno Setup 6, or use the portable connector ZIP. The installer creates Start Menu/uninstall entries and an optional desktop shortcut.
 4. For the portable EXE, copy `.streamlit/secrets.example.toml` to `.streamlit/secrets.toml` beside the EXE, then enter the Supabase project URL and publishable/anon key. The EXE checks this external config; it does not contain account credentials. Never use a service-role key. For the Python setup, use the project's existing `.streamlit/secrets.toml`.
-5. Run the site agent with the camera profile ID. It authenticates the user, checks ownership of the selected camera profile, then asks for the RTSP URL using hidden terminal input.
+5. Run `DiscoverONVIFCameras.exe` on the camera-site PC to list ONVIF devices that answer on the local LAN. Discovery does not log in or retrieve streams; use the IP/service details to identify the camera, then register its profile in the dashboard. Devices that disable ONVIF discovery must be added manually. Launch `Start-CCTV-Connector.cmd`, enter the camera profile ID, sign in, and provide the RTSP URL using hidden terminal input.
 6. Keep the site agent and PC running. The CCTV tab shows online/offline state, latest annotated preview, and active model observations.
 
 Example command (advanced/manual setup only):
@@ -31,11 +31,11 @@ The test-pattern command validates cloud transport only; it does not connect to 
 
     python scripts/run_cctv_site_agent.py --camera-id YOUR-CAMERA-PROFILE-UUID --fps 0.5 --test-pattern
 
-### Important current limitation
+### Packaging and installer status
 
-A portable Windows packaging script is now available at `scripts/build_cctv_connector.ps1`. It packages the site agent and the local `best.pt` model into `dist/WorkspaceSafetyCCTV-Windows.zip` using PyInstaller. Run it from the repository root in the existing Python environment after the trained model is present at `outputs/runs/ppe_yolo11n_full/weights/best.pt` (or `models/best.pt`).
+`scripts/build_cctv_connector.ps1` packages the agent, trained model, and `DiscoverONVIFCameras.exe` into `dist/WorkspaceSafetyCCTV-Windows.zip`. It also creates a simple `Start-CCTV-Connector.cmd` launcher. If Inno Setup 6 (`ISCC.exe`) is installed and available on PATH, the same build script compiles `installer/WorkspaceSafetyCCTV.iss` into `dist/WorkspaceSafetyCCTV-Setup.exe`; otherwise it clearly reports that only the portable ZIP was produced. The installer creates Start Menu/uninstall entries and an optional desktop shortcut. This is a guided Windows installer, not an MSI.
 
-This is a **portable packaged connector**, not yet a polished guided installer/MSI. It still requires a camera profile ID and account sign-in. It has not been built or field-tested on a Windows machine in CI, and real physical CCTV acceptance testing remains outstanding. Do not present it as a finished one-click customer experience.
+The user still supplies the camera profile ID and signs in with their own account. ONVIF discovery lists compatible devices on the same multicast LAN but does not automatically register profiles or configure RTSP. The installer and packaged ONVIF helper require a Windows build/field run; real physical CCTV acceptance testing remains outstanding.
 
 ## Network and RTSP checklist
 
@@ -61,6 +61,10 @@ The site agent runs on the user's own PC, reads RTSP locally, performs YOLO PPE 
 - The site PC must remain on; sleep, shutdown, network loss or agent exit stops remote updates.
 - No ONVIF auto-discovery, continuous video playback, audio, PTZ, mobile push notifications, hosted media gateway, or one-click customer installer is implemented.
 - Real physical CCTV acceptance testing is still outstanding. Synthetic test mode verifies account authentication and remote preview transport only.
+
+## Interface preferences
+
+The dashboard offers Professional Blue, Emerald, and Violet themes. The selected theme is saved in the signed-in account workspace on the app host; hosted ephemeral storage may reset this preference after a deployment restart.
 
 ## Laptop Webcam
 
