@@ -33,10 +33,18 @@ $RequiredEntries = @(
 $NeedsBuild = -not (Test-Path $Archive)
 if (-not $NeedsBuild) {
     $PackageInputs = @(
-        (Join-Path $Root "src\dashboard\app.py"),
-        (Join-Path $Root "src\storage\user_auth.py"),
         (Join-Path $Root "scripts\build_cctv_connector.ps1"),
         (Join-Path $Root "scripts\run_cctv_site_agent.py"),
+        (Join-Path $Root "src\monitoring\live_camera.py"),
+        (Join-Path $Root "src\monitoring\local_rtsp_monitor.py"),
+        (Join-Path $Root "src\monitoring\rtsp_relay.py"),
+        (Join-Path $Root "src\monitoring\rtsp_config.py"),
+        (Join-Path $Root "src\monitoring\person_tracking.py"),
+        (Join-Path $Root "src\monitoring\tracking_overlay.py"),
+        (Join-Path $Root "src\monitoring\incident_window.py"),
+        (Join-Path $Root "src\monitoring\evidence_naming.py"),
+        (Join-Path $Root "src\detection\threshold_profile.py"),
+        (Join-Path $Root "requirements.txt"),
         (Join-Path $Root "outputs\runs\ppe_yolo11n_full\weights\best.pt"),
         (Join-Path $Root "models\best.pt")
     ) | Where-Object { Test-Path $_ }
