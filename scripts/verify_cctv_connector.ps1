@@ -2,7 +2,13 @@
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
-$PackageRoot = Join-Path $Root "dist\cctv_connector_final\WorkspaceSafetyCCTV"
+$Archive = Join-Path $Root "dist\WorkspaceSafetyCCTV-Windows.zip"
+$ExtractRoot = Join-Path $Root "dist\cctv_connector_final"
+if (Test-Path $Archive) {
+    if (Test-Path $ExtractRoot) { Remove-Item $ExtractRoot -Recurse -Force }
+    Expand-Archive -LiteralPath $Archive -DestinationPath $ExtractRoot -Force
+}
+$PackageRoot = Join-Path $ExtractRoot "WorkspaceSafetyCCTV"
 $Exe = Join-Path $PackageRoot "WorkspaceSafetyCCTV.exe"
 $SourceSecrets = Join-Path $Root ".streamlit\secrets.toml"
 $TargetSecretsDir = Join-Path $PackageRoot ".streamlit"
