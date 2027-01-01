@@ -51,72 +51,7 @@ if not MODEL_PATH.is_file():
 # Authentication runs before any user data is read or written.
 st.set_page_config(page_title="Workspace Safety Auditor", page_icon="🦺", layout="wide")
 
-# WORKSPACE_SAFETY_THEME_V2 — high-contrast Streamlit controls
-st.markdown(
-    """
-    <style>
-    :root {
-      color-scheme: light;
-      --safety-ink:#172b4d; --safety-muted:#52647b;
-      --safety-blue:#2563eb; --safety-teal:#0f766e;
-      --safety-surface:#ffffff; --safety-canvas:#f4f7fb;
-      --safety-border:#cbd5e1;
-    }
-    .stApp,[data-testid="stMain"] {background:var(--safety-canvas)!important;color:var(--safety-ink)!important}
-    .stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp li,.stApp label,
-    .stApp [data-testid="stMarkdownContainer"] {color:var(--safety-ink)!important}
-    [data-testid="stSidebar"] {background:#14243a!important}
-    [data-testid="stSidebar"] * {color:#f8fafc!important}
-    /* Text fields: target the actual input element, not only its wrapper. */
-    .stApp input:not([type="checkbox"]):not([type="radio"]),
-    .stApp textarea,
-    .stApp [data-baseweb="input"] input,
-    .stApp [data-baseweb="textarea"] textarea {
-      color:#111827!important; -webkit-text-fill-color:#111827!important;
-      background-color:#ffffff!important; caret-color:#111827!important;
-      opacity:1!important;
-    }
-    .stApp input::placeholder,.stApp textarea::placeholder,
-    .stApp [data-baseweb="input"] input::placeholder,
-    .stApp [data-baseweb="textarea"] textarea::placeholder {
-      color:#64748b!important; -webkit-text-fill-color:#64748b!important;
-      opacity:1!important;
-    }
-    /* Selectbox and multiselect selected values + dropdown menu. */
-    .stApp [data-baseweb="select"] *,
-    .stApp [role="listbox"] *, .stApp [role="option"],
-    .stApp [data-baseweb="popover"] * {
-      color:#111827!important; -webkit-text-fill-color:#111827!important;
-      opacity:1!important;
-    }
-    .stApp [data-baseweb="select"] > div,
-    .stApp [data-baseweb="input"] > div {
-      background:#ffffff!important;border-color:#94a3b8!important;
-    }
-    /* Buttons: readable nested label text for every button variant. */
-    .stApp [data-testid="stButton"] button,
-    .stApp [data-testid="stButton"] button *,
-    .stApp [data-testid="stFormSubmitButton"] button,
-    .stApp [data-testid="stFormSubmitButton"] button *,
-    .stApp [data-testid="stDownloadButton"] button,
-    .stApp [data-testid="stDownloadButton"] button * {
-      color:#172b4d!important;-webkit-text-fill-color:#172b4d!important;
-      opacity:1!important;text-shadow:none!important;
-    }
-    .stApp [data-testid="stButton"] button[kind="primary"],
-    .stApp [data-testid="stButton"] button[kind="primary"] *,
-    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"],
-    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"] * {
-      color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;
-      background:#1d4ed8!important;border-color:#1d4ed8!important;
-    }
-    .stApp [data-testid="stTabs"] button[role="tab"] {color:#334155!important}
-    .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {color:#1d4ed8!important}
-    .stApp [data-testid="stRadio"] label,.stApp [data-testid="stCheckbox"] label {color:#172b4d!important}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+# Theme styling is applied once the signed-in account's preference is loaded.
 
 USER_ID = user_auth.auth_gate()
 USER_DATA_DIR = ROOT / "outputs" / "user_data" / USER_ID
@@ -144,28 +79,83 @@ if _selected_theme != _saved_theme:
 _theme = _THEME_OPTIONS[_selected_theme]
 st.markdown(f"""<style>
 :root {{
+ color-scheme:light;
  --safety-ink:{_theme["ink"]};--safety-muted:{_theme["muted"]};
  --safety-blue:{_theme["blue"]};--safety-canvas:{_theme["canvas"]};
  --safety-surface:{_theme["surface"]};--safety-border:{_theme["border"]};
 }}
-.stApp,[data-testid="stMain"] {{background:var(--safety-canvas)!important}}
-.stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp li,.stApp label,
-.stApp [data-testid="stMarkdownContainer"] {{color:var(--safety-ink)!important}}
-.stApp [data-testid="stMetric"],.stApp [data-testid="stExpander"] {{
- background:var(--safety-surface)!important;border-color:var(--safety-border)!important;
+.stApp,[data-testid="stMain"],[data-testid="stAppViewContainer"] {{
+ background:var(--safety-canvas)!important;color:var(--safety-ink)!important;
 }}
-.stApp input:not([type="checkbox"]):not([type="radio"]),.stApp textarea,
-.stApp [data-baseweb="input"] input,.stApp [data-baseweb="textarea"] textarea {{
- color:#111827!important;-webkit-text-fill-color:#111827!important;background:#fff!important;
+.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp p,.stApp li,
+.stApp label,.stApp small,.stApp [data-testid="stMarkdownContainer"],
+.stApp [data-testid="stMarkdownContainer"] * {{
+ color:var(--safety-ink)!important;
 }}
-.stApp input::placeholder,.stApp textarea::placeholder {{
+.stApp [data-testid="stCaptionContainer"],.stApp [data-testid="stHelp"],
+.stApp [data-testid="stWidgetLabel"] p {{color:var(--safety-muted)!important}}
+[data-testid="stSidebar"] {{background:#14243a!important}}
+[data-testid="stSidebar"] h1,[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,[data-testid="stSidebar"] span,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] * {{
+ color:#f8fafc!important;
+}}
+/* All text-entry controls: white surface, dark entered text, visible placeholder. */
+.stApp input:not([type="checkbox]):not([type="radio"]),
+.stApp textarea,.stApp [data-baseweb="input"] input,
+.stApp [data-baseweb="textarea"] textarea {{
+ color:#111827!important;-webkit-text-fill-color:#111827!important;
+ background:#ffffff!important;caret-color:#111827!important;opacity:1!important;
+}}
+.stApp input::placeholder,.stApp textarea::placeholder,
+.stApp [data-baseweb="input"] input::placeholder,
+.stApp [data-baseweb="textarea"] textarea::placeholder {{
  color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1!important;
 }}
-.stApp [data-testid="stButton"] button[kind="primary"],
-.stApp [data-testid="stButton"] button[kind="primary"] *,
-.stApp [data-testid="stFormSubmitButton"] button[kind="primary"],
-.stApp [data-testid="stFormSubmitButton"] button[kind="primary"] * {{
- color:#fff!important;-webkit-text-fill-color:#fff!important;background:var(--safety-blue)!important;
+.stApp [data-baseweb="input"] > div,.stApp [data-baseweb="textarea"] > div,
+.stApp [data-baseweb="select"] > div {{
+ background:#ffffff!important;border:1px solid #94a3b8!important;
+}}
+/* Dropdown values and popup menus remain dark on white, including sidebar theme picker. */
+.stApp [data-baseweb="select"] *,[role="listbox"] *,
+[role="option"],[data-baseweb="popover"] * {{
+ color:#111827!important;-webkit-text-fill-color:#111827!important;opacity:1!important;
+}}
+/* Every action button uses the same accessible blue/white contrast. */
+.stApp [data-testid="stButton"] button,
+.stApp [data-testid="stButton"] button *,
+.stApp [data-testid="stFormSubmitButton"] button,
+.stApp [data-testid="stFormSubmitButton"] button *,
+.stApp [data-testid="stDownloadButton"] button,
+.stApp [data-testid="stDownloadButton"] button *,
+.stApp [data-testid="stLinkButton"] a,
+.stApp [data-testid="stLinkButton"] a * {{
+ color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;
+ background:var(--safety-blue)!important;border-color:var(--safety-blue)!important;
+ opacity:1!important;text-shadow:none!important;font-weight:600!important;
+}}
+.stApp [data-testid="stButton"] button:disabled,
+.stApp [data-testid="stFormSubmitButton"] button:disabled {{
+ color:#e2e8f0!important;-webkit-text-fill-color:#e2e8f0!important;opacity:.75!important;
+}}
+.stApp [data-testid="stTabs"] button[role="tab"],
+.stApp [data-testid="stTabs"] button[role="tab"] * {{
+ color:var(--safety-ink)!important;
+}}
+.stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"],
+.stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] * {{
+ color:var(--safety-blue)!important;border-bottom-color:var(--safety-blue)!important;
+}}
+.stApp [data-testid="stRadio"] label,.stApp [data-testid="stCheckbox"] label {{
+ color:var(--safety-ink)!important;
+}}
+.stApp [data-testid="stMetric"],.stApp [data-testid="stExpander"],
+.stApp [data-testid="stDataFrame"],.stApp [data-testid="stTable"] {{
+ background:var(--safety-surface)!important;border-color:var(--safety-border)!important;
+}}
+.stApp [data-testid="stDataFrame"] *, .stApp [data-testid="stTable"] * {{
+ color:#172b4d!important;
 }}
 </style>""",unsafe_allow_html=True)
 EVENTS_FILE = USER_DATA_DIR / "violations" / "violation_events.csv"
