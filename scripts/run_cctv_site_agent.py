@@ -73,19 +73,35 @@ class TestPatternMonitor:
 
 
 def setting(name: str) -> str:
+    """Read public Supabase project config without bundling account secrets."""
     value = os.getenv(name)
     if value:
         return value
-    secrets = ROOT / ".streamlit" / "secrets.toml"
-    if secrets.exists():
+
+    # In a PyInstaller build, ROOT points inside _internal. Customer config
+    # belongs beside the executable, not inside the immutable application bundle.
+    candidates = []
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(sys.executable).resolve().parent / ".streamlit" / "secrets.toml")
+    candidates.extend([
+        Path.cwd() / ".streamlit" / "secrets.toml",
+        ROOT / ".streamlit" / "secrets.toml",
+    ])
+
+    seen = set()
+    for secrets in candidates:
         try:
+            resolved = secrets.resolve()
+            if resolved in seen or not resolved.is_file():
+                continue
+            seen.add(resolved)
             import tomllib
-            with secrets.open("rb") as handle:
+            with resolved.open("rb") as handle:
                 value = tomllib.load(handle).get(name)
             if value:
                 return str(value)
-        except Exception:
-            pass
+        except (OSError, ValueError, TypeError):
+            continue
     return ""
 
 
