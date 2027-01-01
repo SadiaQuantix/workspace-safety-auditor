@@ -50,6 +50,16 @@ $PyArgs = @(
 )
 & $Python -m PyInstaller @PyArgs
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed. No package was created." }
+# Build a separate LAN ONVIF discovery helper; it never requests camera credentials.
+$DiscoveryArgs = @(
+    "--noconfirm", "--clean", "--onefile",
+    "--name", "DiscoverONVIFCameras",
+    "--distpath", (Join-Path $Dist "WorkspaceSafetyCCTV"),
+    "--workpath", (Join-Path $Root "build\pyinstaller_discovery_work"),
+    "scripts\discover_onvif_cameras.py"
+)
+& $Python -m PyInstaller @DiscoveryArgs
+if ($LASTEXITCODE -ne 0) { throw "ONVIF discovery helper build failed." }
 $Bundle = Join-Path $Dist "WorkspaceSafetyCCTV"
 $Readme = Join-Path $Bundle "FIRST_RUN.txt"
 $ConfigDir = Join-Path $Bundle ".streamlit"
@@ -82,6 +92,26 @@ and is not sent to the hosted dashboard. Keep this PC powered on while monitorin
 
 Remote display is a low-rate JPEG preview, not continuous video/audio streaming.
 '@ | Set-Content -Encoding UTF8 $Readme
+@'
+@echo off
+setlocal
+set /p CAMERA_ID=Enter the camera profile ID from your signed-in dashboard: 
+if "%CAMERA_ID%"=="" (
+  echo Camera profile ID is required.
+  pause
+  exit /b 2
+)
+"%~dp0WorkspaceSafetyCCTV.exe" --camera-id "%CAMERA_ID%" --fps 0.5
+pause
+'@ | Set-Content -Encoding ASCII (Join-Path $Bundle "Start-CCTV-Connector.cmd")
+$Iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+if ($Iscc) {
+    & $Iscc.Source (Join-Path $Root "installer\WorkspaceSafetyCCTV.iss")
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup installer compilation failed." }
+    Write-Host "Windows installer created: dist\WorkspaceSafetyCCTV-Setup.exe"
+} else {
+    Write-Warning "Inno Setup 6 (ISCC.exe) not found. Portable ZIP will be created; compile installer\WorkspaceSafetyCCTV.iss after installing Inno Setup 6."
+}
 $Archive = Join-Path $Root "dist\WorkspaceSafetyCCTV-Windows.zip"
 New-Item -ItemType Directory -Force -Path (Split-Path $Archive) | Out-Null
 if (Test-Path $Archive) { Remove-Item $Archive -Force }
