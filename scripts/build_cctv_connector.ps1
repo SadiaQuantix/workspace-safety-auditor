@@ -14,7 +14,10 @@ if (-not (Test-Path $Model)) {
 $ModelSize = (Get-Item $Model).Length
 if ($ModelSize -lt 1000000) { throw "Model file looks too small; refusing to package." }
 Write-Host "Preparing Workspace Safety Auditor CCTV Connector..."
+Write-Host ("Python: {0}" -f $Python)
 Write-Host ("Model: {0} ({1:N2} MB)" -f $Model, ($ModelSize / 1MB))
+& $Python -c "import sys; assert sys.version_info >= (3, 11), 'Python 3.11 or newer is required'; import torch, ultralytics, cv2, av, supabase, streamlit_webrtc"
+if ($LASTEXITCODE -ne 0) { throw "The selected Python environment is missing a required connector dependency. Activate the aiml environment and install requirements first." }
 & $Python -m pip install --upgrade pyinstaller
 if ($LASTEXITCODE -ne 0) { throw "Could not install PyInstaller." }
 $Dist = Join-Path $Root "build\cctv_connector"
@@ -35,6 +38,7 @@ $PyArgs = @(
     "--collect-all", "supabase",
     "--collect-all", "streamlit_webrtc",
     "--copy-metadata", "streamlit",
+    "--copy-metadata", "streamlit-webrtc",
     "--copy-metadata", "ultralytics",
     "--copy-metadata", "supabase",
     "--collect-all", "torch",
