@@ -112,6 +112,11 @@ pause
 pause
 '@ | Set-Content -Encoding ASCII (Join-Path $Bundle "Discover-CCTV-Cameras.cmd")
 $Iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+if (-not $Iscc) {
+    foreach ($Candidate in @("$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
+        if (Test-Path $Candidate) { $Iscc = Get-Item $Candidate; break }
+    }
+}
 if ($Iscc) {
     & $Iscc.Source (Join-Path $Root "installer\WorkspaceSafetyCCTV.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup installer compilation failed." }
