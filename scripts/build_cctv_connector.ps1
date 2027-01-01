@@ -127,7 +127,7 @@ if ($Iscc) {
 $Archive = Join-Path $Root "dist\WorkspaceSafetyCCTV-Windows.zip"
 New-Item -ItemType Directory -Force -Path (Split-Path $Archive) | Out-Null
 if (Test-Path $Archive) { Remove-Item $Archive -Force }
-Compress-Archive -Path $Bundle -DestinationPath $Archive -CompressionLevel Optimal
+Compress-Archive -Path $Bundle -DestinationPath $Archive -CompressionLevel Fastest
 Write-Host "BUILD COMPLETE"
 Write-Host "Package: $Archive"
 Write-Host "This is a portable packaged connector, not an MSI installer."
