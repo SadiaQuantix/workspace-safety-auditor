@@ -16,18 +16,12 @@ TABS = (
 )
 
 
-def _trained_model() -> Path:
-    candidates = (
-        ROOT / "outputs" / "runs" / "ppe_yolo11n_full" / "weights" / "best.pt",
-        ROOT / "models" / "best.pt",
-    )
-    for candidate in candidates:
-        if candidate.is_file() and candidate.stat().st_size >= 1_000_000:
-            return candidate
-    raise FileNotFoundError(
-        "Trained PPE model not found. Expected outputs/runs/ppe_yolo11n_full/weights/best.pt "
-        "or models/best.pt."
-    )
+def _make_smoke_model(root: Path) -> Path:
+    """Create a marker file; the smoke test intentionally never runs inference."""
+    target = root / "outputs/runs/ppe_yolo11n_full/weights/best.pt"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(b"SMOKE TEST ONLY - YOLO inference must not run.")
+    return target
 
 
 def main() -> None:
@@ -42,12 +36,11 @@ def main() -> None:
             ROOT / "src", root / "src",
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         )
-        model_target = root / "outputs/runs/ppe_yolo11n_full/weights/best.pt"
-        model_target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(_trained_model(), model_target)
+        _make_smoke_model(root)
         sys.path.insert(0, str(root / "src"))
         try:
             from storage import supabase_store, user_auth
+            import ultralytics
             diagnostic = {
                 "url_configured": False, "key_configured": False,
                 "connection_ok": False, "event_count": 0,
@@ -60,6 +53,7 @@ def main() -> None:
             )
             with (
                 patch.object(user_auth, "auth_gate", return_value="smoke-test-user"),
+                patch.object(ultralytics, "YOLO", side_effect=AssertionError("Inference is outside the dashboard-render smoke test.")),
                 patch.object(user_auth, "is_configured", return_value=False),
                 patch.object(supabase_store, "is_configured", return_value=False),
                 patch.object(supabase_store, "test_connection", return_value=diagnostic),
