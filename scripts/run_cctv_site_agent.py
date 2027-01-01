@@ -192,7 +192,7 @@ def main() -> int:
             monitor = LocalRTSPMonitor(
                 stream_url,
                 model_path=str(model_path),
-                project_root=str(ROOT),
+                project_root=str(APP_ROOT),
                 evidence_dir=str(evidence_dir),
                 camera_name=profile["name"],
                 camera_id=str(profile["id"]),
