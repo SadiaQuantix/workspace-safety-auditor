@@ -1,4 +1,4 @@
-"""Smoke-test dashboard pages in a temporary local copy with cloud calls disabled."""
+"""Smoke-test all dashboard pages in an isolated, cloud-disabled AppTest session."""
 
 import argparse
 import shutil
@@ -9,37 +9,75 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-TABS = ("📊 Dashboard", "🖼️ Image Detection", "🎥 Video Analysis", "📹 Live Monitoring",
-        "🔍 Evidence Review", "👷 Worker Registry", "🚨 Alert Center", "📈 Reports")
+TABS = (
+    "📊 Dashboard", "🖼️ Image Detection", "🎥 Video Analysis",
+    "📹 Live Monitoring", "🔍 Evidence Review", "👷 Worker Registry",
+    "🚨 Alert Center", "📈 Reports",
+)
 
 
-def main():
+def _trained_model() -> Path:
+    candidates = (
+        ROOT / "outputs" / "runs" / "ppe_yolo11n_full" / "weights" / "best.pt",
+        ROOT / "models" / "best.pt",
+    )
+    for candidate in candidates:
+        if candidate.is_file() and candidate.stat().st_size >= 1_000_000:
+            return candidate
+    raise FileNotFoundError(
+        "Trained PPE model not found. Expected outputs/runs/ppe_yolo11n_full/weights/best.pt "
+        "or models/best.pt."
+    )
+
+
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.parse_args()
     from streamlit.testing.v1 import AppTest
     import streamlit_webrtc
 
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(prefix="wsa-dashboard-smoke-") as folder:
         root = Path(folder)
-        shutil.copytree(ROOT / "src", root / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        (root / "models").mkdir()
-        shutil.copy2(ROOT / "models/best.pt", root / "models/best.pt")
+        shutil.copytree(
+            ROOT / "src", root / "src",
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
+        model_target = root / "outputs/runs/ppe_yolo11n_full/weights/best.pt"
+        model_target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(_trained_model(), model_target)
         sys.path.insert(0, str(root / "src"))
-        from storage import supabase_store
-        diagnostic = {"url_configured": False, "key_configured": False, "connection_ok": False,
-                      "event_count": 0, "project_host": "local smoke test", "bucket": "none", "error": None}
-        # AppTest has no browser media session. Exercise the page with a stopped stream.
-        stopped_stream = SimpleNamespace(video_processor=None, state=SimpleNamespace(playing=False))
-        with patch.object(streamlit_webrtc, "webrtc_streamer", return_value=stopped_stream), patch.object(supabase_store, "is_configured", return_value=False), patch.object(
-            supabase_store, "test_connection", return_value=diagnostic
-        ):
-            app = AppTest.from_file(str(root / "src/dashboard/app.py"), default_timeout=40)
-            for label in TABS:
-                app.session_state["workspace_tabs"] = label
-                app.run()
-                if app.exception:
-                    raise RuntimeError(f"{label}: {app.exception}")
-                print(f"Rendered: {label}", flush=True)
+        try:
+            from storage import supabase_store, user_auth
+            diagnostic = {
+                "url_configured": False, "key_configured": False,
+                "connection_ok": False, "event_count": 0,
+                "project_host": "local smoke test", "bucket": "none",
+                "error": None,
+            }
+            stopped_stream = SimpleNamespace(
+                video_processor=None,
+                state=SimpleNamespace(playing=False),
+            )
+            with (
+                patch.object(user_auth, "auth_gate", return_value="smoke-test-user"),
+                patch.object(user_auth, "is_configured", return_value=False),
+                patch.object(supabase_store, "is_configured", return_value=False),
+                patch.object(supabase_store, "test_connection", return_value=diagnostic),
+                patch.object(streamlit_webrtc, "webrtc_streamer", return_value=stopped_stream),
+            ):
+                app = AppTest.from_file(
+                    str(root / "src/dashboard/app.py"),
+                    default_timeout=60,
+                )
+                for label in TABS:
+                    app.session_state["workspace_tabs"] = label
+                    app.run()
+                    if app.exception:
+                        raise RuntimeError(f"{label}: {app.exception}")
+                    print(f"Rendered: {label}", flush=True)
+        finally:
+            if str(root / "src") in sys.path:
+                sys.path.remove(str(root / "src"))
 
 
 if __name__ == "__main__":
