@@ -35,7 +35,7 @@ SCRIPT_FILES = (
     "create_demo_clip.py", "package_release.py",
     "build_cctv_connector.ps1", "verify_cctv_connector.ps1",
     "run_cctv_site_agent.py", "discover_onvif_cameras.py",
-    "run_rtsp_relay.py", "run_cctv_remote_free.ps1",
+    "run_rtsp_relay.py", "run_cctv_remote_free.ps1", "finalize_project.ps1",
 )
 
 
