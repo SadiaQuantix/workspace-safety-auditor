@@ -111,14 +111,18 @@ pause
 "%~dp0DiscoverONVIFCameras.exe" %*
 pause
 '@ | Set-Content -Encoding ASCII (Join-Path $Bundle "Discover-CCTV-Cameras.cmd")
-$Iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-if (-not $Iscc) {
+$IsccPath = $null
+$IsccCommand = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+if ($IsccCommand) {
+    $IsccPath = $IsccCommand.Source
+} else {
     foreach ($Candidate in @("$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")) {
-        if (Test-Path $Candidate) { $Iscc = Get-Item $Candidate; break }
+        if (Test-Path $Candidate) { $IsccPath = $Candidate; break }
     }
 }
-if ($Iscc) {
-    & $Iscc.Source (Join-Path $Root "installer\WorkspaceSafetyCCTV.iss")
+if ($IsccPath) {
+    Write-Host ("Compiling Windows setup with Inno Setup: {0}" -f $IsccPath)
+    & $IsccPath (Join-Path $Root "installer\WorkspaceSafetyCCTV.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup installer compilation failed." }
     $Installer = Join-Path $Root "dist\WorkspaceSafetyCCTV-Setup.exe"
     if (-not (Test-Path $Installer)) { throw "Inno Setup returned success but the installer file is missing: $Installer" }
@@ -138,4 +142,8 @@ if (-not (Test-Path $Archive) -or (Get-Item $Archive).Length -lt 1000000) { thro
 Write-Host ("ZIP packaging finished in {0:N1} seconds." -f $ZipTimer.Elapsed.TotalSeconds)
 Write-Host "BUILD COMPLETE"
 Write-Host "Package: $Archive"
-Write-Host "This is a portable packaged connector, not an MSI installer."
+if ($IsccPath) {
+    Write-Host "Windows setup EXE and portable ZIP are ready."
+} else {
+    Write-Host "Portable ZIP is ready. Install Inno Setup 6 to compile the guided Windows setup EXE."
+}
