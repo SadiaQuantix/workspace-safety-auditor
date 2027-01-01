@@ -146,20 +146,29 @@ def auth_gate() -> str | None:
             border-color:#1d4ed8 !important; font-weight:700 !important;
             opacity:1 !important;
         }
-        .stApp [data-testid="stTextInput"] input,
-        .stApp [data-testid="stTextArea"] textarea,
-        .stApp [data-testid="stNumberInput"] input,
-        .stApp [data-baseweb="select"] > div,
-        .stApp [data-baseweb="input"] > div {
-            color:#172b4d !important; background:#ffffff !important;
-            border-color:#cbd5e1 !important;
+        .stApp input:not([type="checkbox"]):not([type="radio"]),
+        .stApp textarea,
+        .stApp [data-baseweb="input"] input,
+        .stApp [data-baseweb="textarea"] textarea {
+            color:#111827 !important; -webkit-text-fill-color:#111827 !important;
+            background-color:#ffffff !important; caret-color:#111827 !important;
+            opacity:1 !important;
         }
-        .stApp input::placeholder, .stApp textarea::placeholder {
-            color:#64748b !important; opacity:1 !important;
+        .stApp input::placeholder, .stApp textarea::placeholder,
+        .stApp [data-baseweb="input"] input::placeholder,
+        .stApp [data-baseweb="textarea"] textarea::placeholder {
+            color:#64748b !important; -webkit-text-fill-color:#64748b !important;
+            opacity:1 !important;
         }
         .stApp [data-baseweb="select"] *,
-        .stApp [role="listbox"] *, .stApp [role="option"] {
-            color:#172b4d !important;
+        .stApp [role="listbox"] *, .stApp [role="option"],
+        .stApp [data-baseweb="popover"] * {
+            color:#111827 !important; -webkit-text-fill-color:#111827 !important;
+            opacity:1 !important;
+        }
+        .stApp [data-baseweb="select"] > div,
+        .stApp [data-baseweb="input"] > div {
+            background:#ffffff !important; border-color:#94a3b8 !important;
         }
         </style>
         """,
