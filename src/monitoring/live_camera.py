@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 try:
     from streamlit_webrtc import VideoProcessorBase
-except PackageNotFoundError:
+except ImportError:
     # The standalone CCTV agent does not need Streamlit's browser component.
     # PyInstaller bundles streamlit-webrtc but may omit Streamlit distribution metadata.
     class VideoProcessorBase:
