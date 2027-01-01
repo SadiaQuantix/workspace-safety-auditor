@@ -37,9 +37,23 @@ Copy-Item -LiteralPath $SourceSecrets -Destination $TargetSecrets -Force
 Write-Host "External config copied. Key values were not displayed."
 
 Write-Host "[3/5] Checking packaged EXE command interface..."
-$Help = & $Exe --help 2>&1 | Out-String
-if ($LASTEXITCODE -ne 0 -or $Help -notmatch "--camera-id" -or $Help -notmatch "--test-pattern") { throw "Packaged EXE help check failed." }
-Write-Host "EXE command interface passed."
+# Capture native stdout/stderr to files so harmless Streamlit startup warnings
+# cannot become terminating NativeCommandError records under PowerShell.
+$HelpOut = Join-Path $env:TEMP ("wsa-cctv-help-" + [guid]::NewGuid().ToString("N") + ".out")
+$HelpErr = Join-Path $env:TEMP ("wsa-cctv-help-" + [guid]::NewGuid().ToString("N") + ".err")
+try {
+    $HelpProcess = Start-Process -FilePath $Exe -ArgumentList "--help" -Wait -PassThru -NoNewWindow -RedirectStandardOutput $HelpOut -RedirectStandardError $HelpErr
+    $Help = ""
+    if (Test-Path $HelpOut) { $Help += Get-Content -Raw $HelpOut }
+    if (Test-Path $HelpErr) { $Help += Get-Content -Raw $HelpErr }
+    if ($HelpProcess.ExitCode -ne 0 -or $Help -notmatch "--camera-id" -or $Help -notmatch "--test-pattern") {
+        throw "Packaged EXE help check failed (exit code $($HelpProcess.ExitCode))."
+    }
+    Write-Host "EXE command interface passed."
+}
+finally {
+    Remove-Item -LiteralPath $HelpOut,$HelpErr -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host "[4/5] Running repository tests..."
 $env:PYTHONPATH = Join-Path $Root "src"
