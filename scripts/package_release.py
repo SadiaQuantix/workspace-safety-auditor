@@ -24,9 +24,9 @@ FIXED_FILES = (
     "docs/LOCAL_RTSP_RELAY.md",
     "docs/PORTFOLIO.md",
     "installer/WorkspaceSafetyCCTV.iss",
+    "supabase/migrations/20261228111552_user_data_isolation_and_private_evidence.sql",
     "supabase/migrations/20261230082847_user_owned_cctv_camera_registry.sql",
     "supabase/migrations/20261230084247_account_scoped_remote_cctv_frame_relay.sql",
-    "supabase/migrations/20261228111552_user_data_isolation_and_private_evidence.sql",
     "supabase/migrations/20261230084429_owner_folder_storage_policies_for_private_evidence.sql",
 )
 
