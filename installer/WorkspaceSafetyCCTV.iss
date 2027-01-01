@@ -1,4 +1,4 @@
-; Inno Setup 6 script. Compile after scripts/build_cctv_connector.ps1 has produced dist\WorkspaceSafetyCCTV.
+; Inno Setup 6 script. Compile after scripts/build_cctv_connector.ps1 has produced build\cctv_connector\WorkspaceSafetyCCTV.
 #define AppName "Workspace Safety Auditor CCTV Connector"
 #define AppVersion "1.0.0"
 #define SourceDir "..\build\cctv_connector\WorkspaceSafetyCCTV"
@@ -29,6 +29,7 @@ Source: "{#SourceDir}\.streamlit\secrets.example.toml"; DestDir: "{app}\.streaml
 [Icons]
 Name: "{group}\Workspace Safety Auditor CCTV Connector"; Filename: "{app}\Start-CCTV-Connector.cmd"
 Name: "{autodesktop}\Workspace Safety Auditor CCTV Connector"; Filename: "{app}\Start-CCTV-Connector.cmd"; Tasks: desktopicon
+Name: "{group}\Discover ONVIF cameras"; Filename: "{app}\Discover-CCTV-Cameras.cmd"
 Name: "{group}\First-run instructions"; Filename: "{app}\FIRST_RUN.txt"
 
 [Run]
