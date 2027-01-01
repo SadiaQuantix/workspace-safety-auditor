@@ -120,14 +120,22 @@ if (-not $Iscc) {
 if ($Iscc) {
     & $Iscc.Source (Join-Path $Root "installer\WorkspaceSafetyCCTV.iss")
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup installer compilation failed." }
-    Write-Host "Windows installer created: dist\WorkspaceSafetyCCTV-Setup.exe"
+    $Installer = Join-Path $Root "dist\WorkspaceSafetyCCTV-Setup.exe"
+    if (-not (Test-Path $Installer)) { throw "Inno Setup returned success but the installer file is missing: $Installer" }
+    if ((Get-Item $Installer).Length -lt 1000000) { throw "Windows installer is unexpectedly small; refusing to report a successful build." }
+    Write-Host ("Windows installer created: {0} ({1:N2} MB)" -f $Installer, ((Get-Item $Installer).Length / 1MB))
 } else {
     Write-Warning "Inno Setup 6 (ISCC.exe) not found. Portable ZIP will be created; compile installer\WorkspaceSafetyCCTV.iss after installing Inno Setup 6."
 }
 $Archive = Join-Path $Root "dist\WorkspaceSafetyCCTV-Windows.zip"
 New-Item -ItemType Directory -Force -Path (Split-Path $Archive) | Out-Null
 if (Test-Path $Archive) { Remove-Item $Archive -Force }
+Write-Host "Packaging portable ZIP (large PyTorch bundle; this stage can take several minutes)..."
+$ZipTimer = [System.Diagnostics.Stopwatch]::StartNew()
 Compress-Archive -Path $Bundle -DestinationPath $Archive -CompressionLevel Fastest
+$ZipTimer.Stop()
+if (-not (Test-Path $Archive) -or (Get-Item $Archive).Length -lt 1000000) { throw "Portable ZIP is missing or unexpectedly small." }
+Write-Host ("ZIP packaging finished in {0:N1} seconds." -f $ZipTimer.Elapsed.TotalSeconds)
 Write-Host "BUILD COMPLETE"
 Write-Host "Package: $Archive"
 Write-Host "This is a portable packaged connector, not an MSI installer."
