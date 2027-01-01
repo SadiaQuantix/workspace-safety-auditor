@@ -153,6 +153,45 @@ st.markdown(
 USER_ID = user_auth.auth_gate()
 USER_DATA_DIR = ROOT / "outputs" / "user_data" / USER_ID
 USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+# Per-account UI theme preference; stored locally without containing credentials.
+_THEME_OPTIONS = {
+    "Professional Blue": {"ink": "#172b4d", "muted": "#52647b", "blue": "#2563eb", "teal": "#0f766e", "canvas": "#f4f7fb", "surface": "#ffffff", "border": "#dce5ef"},
+    "Emerald": {"ink": "#173b35", "muted": "#526d66", "blue": "#087f5b", "teal": "#0f766e", "canvas": "#f2f8f5", "surface": "#ffffff", "border": "#d8e8df"},
+    "Violet": {"ink": "#30264b", "muted": "#625a78", "blue": "#6d4aff", "teal": "#0f766e", "canvas": "#f6f4fb", "surface": "#ffffff", "border": "#e4def2"},
+}
+_THEME_FILE = USER_DATA_DIR / "settings" / "ui_preferences.json"
+try:
+    _saved_theme = json.loads(_THEME_FILE.read_text(encoding="utf-8")).get("theme", "Professional Blue")
+except (OSError, ValueError, AttributeError):
+    _saved_theme = "Professional Blue"
+if _saved_theme not in _THEME_OPTIONS:
+    _saved_theme = "Professional Blue"
+_selected_theme = st.sidebar.selectbox(
+    "Interface theme", list(_THEME_OPTIONS), index=list(_THEME_OPTIONS).index(_saved_theme),
+    key="workspace_theme_choice",
+)
+if _selected_theme != _saved_theme:
+    _THEME_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _tmp_theme = _THEME_FILE.with_suffix(".tmp")
+    _tmp_theme.write_text(json.dumps({"theme": _selected_theme}), encoding="utf-8")
+    _tmp_theme.replace(_THEME_FILE)
+_theme = _THEME_OPTIONS[_selected_theme]
+st.markdown(
+    f"""<style>
+    :root {{
+      --safety-ink: {_theme["ink"]}; --safety-muted: {_theme["muted"]};
+      --safety-blue: {_theme["blue"]}; --safety-teal: {_theme["teal"]};
+      --safety-canvas: {_theme["canvas"]}; --safety-surface: {_theme["surface"]};
+      --safety-border: {_theme["border"]};
+    }}
+    .stApp {{ background: var(--safety-canvas); }}
+    h1, h2, h3, [data-testid="stMetricValue"] {{ color: var(--safety-ink) !important; }}
+    [data-testid="stButton"] button[kind="primary"] {{ background: var(--safety-blue); border-color: var(--safety-blue); }}
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{ color: var(--safety-blue) !important; }}
+    </style>""",
+    unsafe_allow_html=True,
+)
 EVENTS_FILE = USER_DATA_DIR / "violations" / "violation_events.csv"
 EVIDENCE_DIR = USER_DATA_DIR / "violations" / "evidence"
 IMAGE_OUTPUT = USER_DATA_DIR / "streamlit_images"
