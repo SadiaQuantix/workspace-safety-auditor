@@ -102,7 +102,7 @@ st.markdown(f"""<style>
  color:#f8fafc!important;
 }}
 /* All text-entry controls: white surface, dark entered text, visible placeholder. */
-.stApp input:not([type="checkbox]):not([type="radio"]),
+.stApp input:not([type="checkbox"]):not([type="radio"]),
 .stApp textarea,.stApp [data-baseweb="input"] input,
 .stApp [data-baseweb="textarea"] textarea {{
  color:#111827!important;-webkit-text-fill-color:#111827!important;
