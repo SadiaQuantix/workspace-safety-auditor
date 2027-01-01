@@ -32,6 +32,18 @@ $RequiredEntries = @(
 )
 $NeedsBuild = -not (Test-Path $Archive)
 if (-not $NeedsBuild) {
+    $PackageInputs = @(
+        (Join-Path $Root "src\dashboard\app.py"),
+        (Join-Path $Root "src\storage\user_auth.py"),
+        (Join-Path $Root "scripts\build_cctv_connector.ps1"),
+        (Join-Path $Root "scripts\run_cctv_site_agent.py"),
+        (Join-Path $Root "outputs\runs\ppe_yolo11n_full\weights\best.pt"),
+        (Join-Path $Root "models\best.pt")
+    ) | Where-Object { Test-Path $_ }
+    $NewestInput = ($PackageInputs | ForEach-Object { (Get-Item $_).LastWriteTime } | Measure-Object -Maximum).Maximum
+    if ($NewestInput -gt (Get-Item $Archive).LastWriteTime) { $NeedsBuild = $true }
+}
+if (-not $NeedsBuild) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $ZipCheck = [System.IO.Compression.ZipFile]::OpenRead($Archive)
     try {
