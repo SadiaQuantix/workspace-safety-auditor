@@ -35,7 +35,7 @@ The test-pattern command validates cloud transport only; it does not connect to 
 
 `scripts/build_cctv_connector.ps1` packages the agent, trained model, and `DiscoverONVIFCameras.exe` into `dist/WorkspaceSafetyCCTV-Windows.zip`. It also creates a simple `Start-CCTV-Connector.cmd` launcher. If Inno Setup 6 (`ISCC.exe`) is installed and available on PATH, the same build script compiles `installer/WorkspaceSafetyCCTV.iss` into `dist/WorkspaceSafetyCCTV-Setup.exe`; otherwise it clearly reports that only the portable ZIP was produced. The installer creates Start Menu/uninstall entries and an optional desktop shortcut. This is a guided Windows installer, not an MSI.
 
-The user still supplies the camera profile ID and signs in with their own account. ONVIF discovery lists compatible devices on the same multicast LAN but does not automatically register profiles or configure RTSP. The installer and packaged ONVIF helper require a Windows build/field run; real physical CCTV acceptance testing remains outstanding.
+The user still signs in with their own account and selects the camera profile ID when launching the connector. ONVIF discovery lists compatible devices on the same multicast LAN but does not automatically register profiles or configure RTSP. The installer and packaged ONVIF helper require a Windows build/field run; real physical CCTV acceptance testing remains outstanding. A synthetic test pattern can validate account authentication and remote preview transport without physical hardware.
 
 ## Network and RTSP checklist
 
