@@ -11,8 +11,8 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 TABS = (
     "📊 Dashboard", "🖼️ Image Detection", "🎥 Video Analysis",
-    "📹 Live Monitoring", "🔍 Evidence Review", "👷 Worker Registry",
-    "🚨 Alert Center", "📈 Reports",
+    "📷 Laptop Webcam", "📡 CCTV", "🔍 Evidence Review",
+    "👷 Worker Registry", "🚨 Alert Center", "📈 Reports",
 )
 
 
