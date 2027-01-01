@@ -51,101 +51,68 @@ if not MODEL_PATH.is_file():
 # Authentication runs before any user data is read or written.
 st.set_page_config(page_title="Workspace Safety Auditor", page_icon="🦺", layout="wide")
 
-# WORKSPACE_SAFETY_THEME_V1
+# WORKSPACE_SAFETY_THEME_V2 — high-contrast Streamlit controls
 st.markdown(
     """
     <style>
     :root {
-        --safety-ink: #172b4d;
-        --safety-muted: #66758a;
-        --safety-blue: #2563eb;
-        --safety-teal: #0f766e;
-        --safety-surface: #ffffff;
-        --safety-canvas: #f4f7fb;
-        --safety-border: #e3eaf2;
+      color-scheme: light;
+      --safety-ink:#172b4d; --safety-muted:#52647b;
+      --safety-blue:#2563eb; --safety-teal:#0f766e;
+      --safety-surface:#ffffff; --safety-canvas:#f4f7fb;
+      --safety-border:#cbd5e1;
     }
-    .stApp { background: var(--safety-canvas); color: var(--safety-ink); }
-    [data-testid="stHeader"] { background: rgba(244,247,251,.92); }
-    [data-testid="stMainBlockContainer"] { padding-top: 1.6rem; padding-bottom: 2.5rem; }
-    h1, h2, h3 { color: var(--safety-ink); letter-spacing: -0.025em; }
-    h1 { font-weight: 750; }
-    [data-testid="stCaptionContainer"] p { color: var(--safety-muted); }
-    [data-testid="stSidebar"] {
-        background: #14243a;
-        border-right: 1px solid #263b56;
+    .stApp,[data-testid="stMain"] {background:var(--safety-canvas)!important;color:var(--safety-ink)!important}
+    .stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp li,.stApp label,
+    .stApp [data-testid="stMarkdownContainer"] {color:var(--safety-ink)!important}
+    [data-testid="stSidebar"] {background:#14243a!important}
+    [data-testid="stSidebar"] * {color:#f8fafc!important}
+    /* Text fields: target the actual input element, not only its wrapper. */
+    .stApp input:not([type="checkbox"]):not([type="radio"]),
+    .stApp textarea,
+    .stApp [data-baseweb="input"] input,
+    .stApp [data-baseweb="textarea"] textarea {
+      color:#111827!important; -webkit-text-fill-color:#111827!important;
+      background-color:#ffffff!important; caret-color:#111827!important;
+      opacity:1!important;
     }
-    [data-testid="stSidebar"] * { color: #e8eef7; }
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #c4d0df; }
-    [data-testid="stTabs"] [data-baseweb="tab-list"] {
-        gap: .35rem; border-bottom: 1px solid var(--safety-border);
+    .stApp input::placeholder,.stApp textarea::placeholder,
+    .stApp [data-baseweb="input"] input::placeholder,
+    .stApp [data-baseweb="textarea"] textarea::placeholder {
+      color:#64748b!important; -webkit-text-fill-color:#64748b!important;
+      opacity:1!important;
     }
-    [data-testid="stTabs"] button[role="tab"] {
-        color: #52647b; font-weight: 650; border-radius: 10px 10px 0 0;
-        padding: .72rem .9rem; transition: background .15s ease, color .15s ease;
+    /* Selectbox and multiselect selected values + dropdown menu. */
+    .stApp [data-baseweb="select"] *,
+    .stApp [role="listbox"] *, .stApp [role="option"],
+    .stApp [data-baseweb="popover"] * {
+      color:#111827!important; -webkit-text-fill-color:#111827!important;
+      opacity:1!important;
     }
-    [data-testid="stTabs"] button[role="tab"]:hover { color: var(--safety-blue); background: #eaf1fb; }
-    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-        color: var(--safety-blue); background: #eaf1fb;
-        border-bottom: 3px solid var(--safety-blue);
-    }
-    [data-testid="stMetric"] {
-        background: var(--safety-surface); border: 1px solid var(--safety-border);
-        border-radius: 14px; padding: 1rem 1.1rem;
-        box-shadow: 0 2px 8px rgba(25,45,75,.045);
-    }
-    [data-testid="stMetricLabel"] { color: var(--safety-muted); font-weight: 600; }
-    [data-testid="stMetricValue"] { color: var(--safety-ink); font-weight: 750; }
-    [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {
-        border-radius: 9px; font-weight: 650; transition: all .15s ease;
-    }
-    [data-testid="stButton"] button[kind="primary"] {
-        background: var(--safety-blue); border-color: var(--safety-blue);
-    }
-    [data-testid="stButton"] button[kind="primary"]:hover {
-        background: #1d4ed8; border-color: #1d4ed8;
-    }
-    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
-    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-    [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
-        border-radius: 9px;
-    }
-    [data-testid="stAlert"] { border-radius: 11px; border-width: 1px; }
-    [data-testid="stAlert"][kind="error"] { border-left: 4px solid #dc2626; }
-    [data-testid="stAlert"][kind="warning"] { border-left: 4px solid #d97706; }
-    [data-testid="stAlert"][kind="success"] { border-left: 4px solid #16a34a; }
-    [data-testid="stAlert"][kind="info"] { border-left: 4px solid var(--safety-blue); }
-    [data-testid="stDataFrame"], [data-testid="stTable"] {
-        border: 1px solid var(--safety-border); border-radius: 12px; overflow: hidden;
-    }
-    hr { border-color: var(--safety-border); }
-    /* Theme-aware readable controls; colours come from the selected palette below. */
-    .stApp, .stApp p, .stApp li, .stApp label, .stApp span,
-    .stApp [data-testid="stMarkdownContainer"] { color: var(--safety-ink); }
-    .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p,
-    .stApp small { color: var(--safety-muted) !important; }
-    .stApp [data-testid="stTextInput"] input,
-    .stApp [data-testid="stTextArea"] textarea,
-    .stApp [data-testid="stNumberInput"] input,
     .stApp [data-baseweb="select"] > div,
     .stApp [data-baseweb="input"] > div {
-        background: var(--safety-surface) !important; color: var(--safety-ink) !important;
-        border-color: var(--safety-border) !important;
+      background:#ffffff!important;border-color:#94a3b8!important;
     }
-    .stApp input::placeholder, .stApp textarea::placeholder { color: var(--safety-muted) !important; opacity: 1; }
-    .stApp [data-testid="stExpander"] {
-        background: var(--safety-surface); border: 1px solid var(--safety-border); border-radius: 12px;
+    /* Buttons: readable nested label text for every button variant. */
+    .stApp [data-testid="stButton"] button,
+    .stApp [data-testid="stButton"] button *,
+    .stApp [data-testid="stFormSubmitButton"] button,
+    .stApp [data-testid="stFormSubmitButton"] button *,
+    .stApp [data-testid="stDownloadButton"] button,
+    .stApp [data-testid="stDownloadButton"] button * {
+      color:#172b4d!important;-webkit-text-fill-color:#172b4d!important;
+      opacity:1!important;text-shadow:none!important;
     }
-    .stApp [data-testid="stAlert"] p, .stApp [data-testid="stAlert"] div { color: var(--safety-ink) !important; }
-    .stApp [data-testid="stDataFrame"] *, .stApp [data-testid="stTable"] * { color: var(--safety-ink); }
-    .stApp [data-testid="stTabs"] button[role="tab"] { color: var(--safety-muted) !important; }
-    .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] { color: var(--safety-blue) !important; }
-    .stApp [data-testid="stSidebar"] { background: #14243a; }
-    .stApp [data-testid="stSidebar"] * { color: #f3f6fb !important; }
-    @media (max-width: 768px) {
-        [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
-        [data-testid="stTabs"] [data-baseweb="tab-list"] { gap: .1rem; }
-        [data-testid="stTabs"] button[role="tab"] { padding: .55rem .5rem; font-size: .82rem; }
+    .stApp [data-testid="stButton"] button[kind="primary"],
+    .stApp [data-testid="stButton"] button[kind="primary"] *,
+    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"],
+    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"] * {
+      color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;
+      background:#1d4ed8!important;border-color:#1d4ed8!important;
     }
+    .stApp [data-testid="stTabs"] button[role="tab"] {color:#334155!important}
+    .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {color:#1d4ed8!important}
+    .stApp [data-testid="stRadio"] label,.stApp [data-testid="stCheckbox"] label {color:#172b4d!important}
     </style>
     """,
     unsafe_allow_html=True,
@@ -155,90 +122,52 @@ USER_ID = user_auth.auth_gate()
 USER_DATA_DIR = ROOT / "outputs" / "user_data" / USER_ID
 USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-# Per-account UI theme preference; stored locally without containing credentials.
+# Account theme is applied by updating the CSS variables in the root theme.
 _THEME_OPTIONS = {
-    "Professional Blue": {"ink": "#172b4d", "muted": "#52647b", "blue": "#2563eb", "teal": "#0f766e", "canvas": "#f4f7fb", "surface": "#ffffff", "border": "#dce5ef"},
-    "Emerald": {"ink": "#173b35", "muted": "#526d66", "blue": "#087f5b", "teal": "#0f766e", "canvas": "#f2f8f5", "surface": "#ffffff", "border": "#d8e8df"},
-    "Violet": {"ink": "#30264b", "muted": "#625a78", "blue": "#6d4aff", "teal": "#0f766e", "canvas": "#f6f4fb", "surface": "#ffffff", "border": "#e4def2"},
+    "Professional Blue": {"ink":"#172b4d","muted":"#52647b","blue":"#2563eb","canvas":"#f4f7fb","surface":"#ffffff","border":"#cbd5e1"},
+    "Emerald": {"ink":"#173b35","muted":"#526d66","blue":"#087f5b","canvas":"#f2f8f5","surface":"#ffffff","border":"#cbd5e1"},
+    "Violet": {"ink":"#30264b","muted":"#625a78","blue":"#6d4aff","canvas":"#f6f4fb","surface":"#ffffff","border":"#cbd5e1"},
 }
 _THEME_FILE = USER_DATA_DIR / "settings" / "ui_preferences.json"
 try:
-    _saved_theme = json.loads(_THEME_FILE.read_text(encoding="utf-8")).get("theme", "Professional Blue")
-except (OSError, ValueError, AttributeError):
+    _saved_theme = json.loads(_THEME_FILE.read_text(encoding="utf-8")).get("theme","Professional Blue")
+except (OSError,ValueError,AttributeError):
     _saved_theme = "Professional Blue"
 if _saved_theme not in _THEME_OPTIONS:
     _saved_theme = "Professional Blue"
-_selected_theme = st.sidebar.selectbox(
-    "Interface theme", list(_THEME_OPTIONS), index=list(_THEME_OPTIONS).index(_saved_theme),
-    key="workspace_theme_choice",
-)
+_selected_theme = st.sidebar.selectbox("Interface theme",list(_THEME_OPTIONS),index=list(_THEME_OPTIONS).index(_saved_theme),key="workspace_theme_choice")
 if _selected_theme != _saved_theme:
-    _THEME_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _THEME_FILE.parent.mkdir(parents=True,exist_ok=True)
     _tmp_theme = _THEME_FILE.with_suffix(".tmp")
-    _tmp_theme.write_text(json.dumps({"theme": _selected_theme}), encoding="utf-8")
+    _tmp_theme.write_text(json.dumps({"theme":_selected_theme}),encoding="utf-8")
     _tmp_theme.replace(_THEME_FILE)
 _theme = _THEME_OPTIONS[_selected_theme]
-st.markdown(
-    f"""<style>
-    :root {{
-      --safety-ink: {_theme["ink"]}; --safety-muted: {_theme["muted"]};
-      --safety-blue: {_theme["blue"]}; --safety-teal: {_theme["teal"]};
-      --safety-canvas: {_theme["canvas"]}; --safety-surface: {_theme["surface"]};
-      --safety-border: {_theme["border"]};
-    }}
-    .stApp, [data-testid="stMain"] {{ background: var(--safety-canvas) !important; color: var(--safety-ink) !important; }}
-    .stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp li,
-    .stApp label, .stApp [data-testid="stMarkdownContainer"] {{ color: var(--safety-ink) !important; }}
-    .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] *,
-    .stApp small {{ color: var(--safety-muted) !important; }}
-    .stApp [data-testid="stMetric"], .stApp [data-testid="stExpander"],
-    .stApp [data-testid="stDataFrame"], .stApp [data-testid="stTable"] {{
-      background: var(--safety-surface) !important; border-color: var(--safety-border) !important;
-    }}
-    .stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricValue"] {{
-      color: var(--safety-ink) !important;
-    }}
-    .stApp [data-testid="stButton"] button,
-    .stApp [data-testid="stButton"] button *,
-    .stApp [data-testid="stDownloadButton"] button,
-    .stApp [data-testid="stDownloadButton"] button *,
-    .stApp [data-testid="stFormSubmitButton"] button,
-    .stApp [data-testid="stFormSubmitButton"] button * {{
-      color: var(--safety-ink) !important; background: var(--safety-surface) !important;
-      border: 1px solid var(--safety-border) !important; font-weight: 700 !important;
-      opacity: 1 !important; text-shadow: none !important;
-    }}
-    .stApp [data-testid="stButton"] button[kind="primary"],
-    .stApp [data-testid="stButton"] button[kind="primary"] *,
-    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"],
-    .stApp [data-testid="stFormSubmitButton"] button[kind="primary"] * {{
-      color: #ffffff !important; background: var(--safety-blue) !important;
-      border-color: var(--safety-blue) !important;
-    }}
-    .stApp [data-testid="stButton"] button:disabled,
-    .stApp [data-testid="stButton"] button:disabled * {{ color: #788493 !important; }}
-    .stApp input, .stApp textarea, .stApp [data-baseweb="select"] > div,
-    .stApp [data-baseweb="input"] > div {{
-      color: var(--safety-ink) !important; background: var(--safety-surface) !important;
-      border-color: var(--safety-border) !important;
-    }}
-    .stApp input::placeholder, .stApp textarea::placeholder {{
-      color: var(--safety-muted) !important; opacity: 1 !important;
-    }}
-    .stApp [data-baseweb="select"] *, .stApp [role="listbox"] *,
-    .stApp [role="option"], .stApp [data-testid="stRadio"] label,
-    .stApp [data-testid="stCheckbox"] label {{
-      color: var(--safety-ink) !important;
-    }}
-    .stApp [data-testid="stTabs"] button[role="tab"] {{ color: var(--safety-muted) !important; }}
-    .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {{
-      color: var(--safety-blue) !important; background: var(--safety-surface) !important;
-    }}
-    [data-testid="stSidebar"] {{ background: #14243a !important; }}
-    [data-testid="stSidebar"] * {{ color: #f3f6fb !important; }}
-    </style>""",
-    unsafe_allow_html=True,
-)
+st.markdown(f"""<style>
+:root {{
+ --safety-ink:{_theme["ink"]};--safety-muted:{_theme["muted"]};
+ --safety-blue:{_theme["blue"]};--safety-canvas:{_theme["canvas"]};
+ --safety-surface:{_theme["surface"]};--safety-border:{_theme["border"]};
+}}
+.stApp,[data-testid="stMain"] {{background:var(--safety-canvas)!important}}
+.stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp li,.stApp label,
+.stApp [data-testid="stMarkdownContainer"] {{color:var(--safety-ink)!important}}
+.stApp [data-testid="stMetric"],.stApp [data-testid="stExpander"] {{
+ background:var(--safety-surface)!important;border-color:var(--safety-border)!important;
+}}
+.stApp input:not([type="checkbox"]):not([type="radio"]),.stApp textarea,
+.stApp [data-baseweb="input"] input,.stApp [data-baseweb="textarea"] textarea {{
+ color:#111827!important;-webkit-text-fill-color:#111827!important;background:#fff!important;
+}}
+.stApp input::placeholder,.stApp textarea::placeholder {{
+ color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1!important;
+}}
+.stApp [data-testid="stButton"] button[kind="primary"],
+.stApp [data-testid="stButton"] button[kind="primary"] *,
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"],
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"] * {{
+ color:#fff!important;-webkit-text-fill-color:#fff!important;background:var(--safety-blue)!important;
+}}
+</style>""",unsafe_allow_html=True)
 EVENTS_FILE = USER_DATA_DIR / "violations" / "violation_events.csv"
 EVIDENCE_DIR = USER_DATA_DIR / "violations" / "evidence"
 IMAGE_OUTPUT = USER_DATA_DIR / "streamlit_images"
