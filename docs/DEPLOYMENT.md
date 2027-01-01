@@ -23,3 +23,14 @@ python scripts/package_release.py --output outputs/releases/workspace_safety_aud
 ```
 
 The archive includes source, tests, documentation and the local model. It omits generated outputs, datasets and backup files. The command refuses to overwrite an existing archive.
+
+
+## One-command Windows finalization
+
+From the repository root, with the `aiml` environment activated, run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\finalize_project.ps1
+```
+
+The script checks dependencies, runs the full pytest suite, smoke-renders all nine dashboard tabs with cloud access disabled, validates or rebuilds the Windows CCTV connector, checks its executable interface and creates a timestamped source/model release archive. It does not require a physical camera and does not modify `src_backup` or `tests_backup`.
