@@ -44,3 +44,7 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m pytest tests -q
+      - name: Smoke-test dashboard page rendering
+        env:
+          PYTHONPATH: src
+        run: python scripts/smoke_dashboard.py
