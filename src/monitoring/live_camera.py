@@ -6,7 +6,6 @@ from pathlib import Path
 from threading import Lock
 import uuid
 import time
-from importlib.metadata import PackageNotFoundError
 
 import av
 import cv2
