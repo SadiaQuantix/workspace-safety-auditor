@@ -1,7 +1,7 @@
 ; Inno Setup 6 script. Compile after scripts/build_cctv_connector.ps1 has produced dist\WorkspaceSafetyCCTV.
 #define AppName "Workspace Safety Auditor CCTV Connector"
 #define AppVersion "1.0.0"
-#define SourceDir "..\dist\WorkspaceSafetyCCTV"
+#define SourceDir "..\build\cctv_connector\WorkspaceSafetyCCTV"
 
 [Setup]
 AppId={{7F3D7E6A-DAF2-4B61-91B7-5E7F0D8B9A11}
@@ -27,8 +27,8 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 Source: "{#SourceDir}\.streamlit\secrets.example.toml"; DestDir: "{app}\.streamlit"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Workspace Safety Auditor CCTV Connector"; Filename: "{app}\WorkspaceSafetyCCTV.exe"; Parameters: "--help"
-Name: "{autodesktop}\Workspace Safety Auditor CCTV Connector"; Filename: "{app}\WorkspaceSafetyCCTV.exe"; Parameters: "--help"; Tasks: desktopicon
+Name: "{group}\Workspace Safety Auditor CCTV Connector"; Filename: "{app}\Start-CCTV-Connector.cmd"
+Name: "{autodesktop}\Workspace Safety Auditor CCTV Connector"; Filename: "{app}\Start-CCTV-Connector.cmd"; Tasks: desktopicon
 Name: "{group}\First-run instructions"; Filename: "{app}\FIRST_RUN.txt"
 
 [Run]
