@@ -126,49 +126,55 @@ def sign_out() -> None:
 
 
 def auth_gate() -> str | None:
-    # Login renders before the dashboard theme is loaded, so give it its own
-    # high-contrast palette and explicitly style nested Streamlit button labels.
+    # Login uses the same accessible light palette as the dashboard.
     st.markdown(
         """
         <style>
-        .stApp { background:#f3f6fb !important; color:#172b4d !important; }
-        .stApp h1, .stApp h2, .stApp p, .stApp label,
-        .stApp [data-testid="stMarkdownContainer"] { color:#172b4d !important; }
-        .stApp [data-testid="stTabs"] button[role="tab"],
-        .stApp [data-testid="stTabs"] button[role="tab"] * {
-            color:#334155 !important; font-weight:650 !important;
+        :root { color-scheme:light; }
+        .stApp,[data-testid="stAppViewContainer"] {
+            background:#f4f7fb!important;color:#172b4d!important;
+        }
+        .stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp li,
+        .stApp label,.stApp [data-testid="stMarkdownContainer"],
+        .stApp [data-testid="stMarkdownContainer"] * {
+            color:#172b4d!important;
+        }
+        .stApp [data-testid="stCaptionContainer"],
+        .stApp [data-testid="stWidgetLabel"] p { color:#52647b!important; }
+        .stApp input:not([type="checkbox"]):not([type="radio"]),
+        .stApp textarea,.stApp [data-baseweb="input"] input,
+        .stApp [data-baseweb="textarea"] textarea {
+            color:#111827!important;-webkit-text-fill-color:#111827!important;
+            background:#ffffff!important;caret-color:#111827!important;opacity:1!important;
+        }
+        .stApp input::placeholder,.stApp textarea::placeholder,
+        .stApp [data-baseweb="input"] input::placeholder,
+        .stApp [data-baseweb="textarea"] textarea::placeholder {
+            color:#64748b!important;-webkit-text-fill-color:#64748b!important;opacity:1!important;
+        }
+        .stApp [data-baseweb="input"] > div,.stApp [data-baseweb="textarea"] > div,
+        .stApp [data-baseweb="select"] > div {
+            background:#ffffff!important;border:1px solid #94a3b8!important;
+        }
+        .stApp [data-baseweb="select"] *,[role="listbox"] *,
+        [role="option"],[data-baseweb="popover"] * {
+            color:#111827!important;-webkit-text-fill-color:#111827!important;opacity:1!important;
         }
         .stApp [data-testid="stButton"] button,
         .stApp [data-testid="stButton"] button *,
         .stApp [data-testid="stFormSubmitButton"] button,
         .stApp [data-testid="stFormSubmitButton"] button * {
-            color:#ffffff !important; background:#1d4ed8 !important;
-            border-color:#1d4ed8 !important; font-weight:700 !important;
-            opacity:1 !important;
+            color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;
+            background:#1d4ed8!important;border-color:#1d4ed8!important;
+            font-weight:650!important;opacity:1!important;text-shadow:none!important;
         }
-        .stApp input:not([type="checkbox"]):not([type="radio"]),
-        .stApp textarea,
-        .stApp [data-baseweb="input"] input,
-        .stApp [data-baseweb="textarea"] textarea {
-            color:#111827 !important; -webkit-text-fill-color:#111827 !important;
-            background-color:#ffffff !important; caret-color:#111827 !important;
-            opacity:1 !important;
+        .stApp [data-testid="stTabs"] button[role="tab"],
+        .stApp [data-testid="stTabs"] button[role="tab"] * {
+            color:#172b4d!important;font-weight:650!important;
         }
-        .stApp input::placeholder, .stApp textarea::placeholder,
-        .stApp [data-baseweb="input"] input::placeholder,
-        .stApp [data-baseweb="textarea"] textarea::placeholder {
-            color:#64748b !important; -webkit-text-fill-color:#64748b !important;
-            opacity:1 !important;
-        }
-        .stApp [data-baseweb="select"] *,
-        .stApp [role="listbox"] *, .stApp [role="option"],
-        .stApp [data-baseweb="popover"] * {
-            color:#111827 !important; -webkit-text-fill-color:#111827 !important;
-            opacity:1 !important;
-        }
-        .stApp [data-baseweb="select"] > div,
-        .stApp [data-baseweb="input"] > div {
-            background:#ffffff !important; border-color:#94a3b8 !important;
+        .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"],
+        .stApp [data-testid="stTabs"] button[role="tab"][aria-selected="true"] * {
+            color:#1d4ed8!important;
         }
         </style>
         """,
