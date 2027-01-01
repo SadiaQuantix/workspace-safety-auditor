@@ -8,7 +8,8 @@ $SourceSecrets = Join-Path $Root ".streamlit\secrets.toml"
 $TargetSecretsDir = Join-Path $PackageRoot ".streamlit"
 $TargetSecrets = Join-Path $TargetSecretsDir "secrets.toml"
 $CameraId = "f8254016-3fc3-48f4-8fd8-9e161362b04e"
-$Python = (Get-Command python -ErrorAction Stop).Source
+$Python = "D:\Conda-Envs\aiml\python.exe"
+if (-not (Test-Path $Python)) { $Python = (Get-Command python -ErrorAction Stop).Source }
 
 Write-Host "[1/5] Checking extracted portable package..."
 if (-not (Test-Path $Exe)) { throw "Packaged EXE not found: $Exe. Extract the existing ZIP to dist\cctv_connector_final first." }
@@ -16,6 +17,8 @@ $Model = Join-Path $PackageRoot "_internal\outputs\runs\ppe_yolo11n_full\weights
 if (-not (Test-Path $Model)) { throw "Bundled PPE model is missing: $Model" }
 if ((Get-Item $Model).Length -lt 1000000) { throw "Bundled PPE model is unexpectedly small." }
 Write-Host "EXE and bundled model found."
+$DiscoveryExe = Join-Path $PackageRoot "DiscoverONVIFCameras.exe"
+if (-not (Test-Path $DiscoveryExe)) { Write-Warning "ONVIF discovery helper is missing from this older extracted package; rebuild after pulling latest main." } else { Write-Host "ONVIF discovery helper found." }
 
 Write-Host "[2/5] Checking and copying external Supabase project configuration..."
 if (-not (Test-Path $SourceSecrets)) { throw "Local .streamlit\secrets.toml not found. Do not paste credentials into chat." }
