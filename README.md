@@ -105,6 +105,19 @@ python scripts/smoke_dashboard.py
 
 The model smoke test and pipeline benchmark require local validation images and model weights. Dashboard smoke testing does not verify a physical camera or browser WebRTC session.
 
+### Latest local finalization
+
+On 2 January 2027, the complete local finalization script reported **ALL LOCAL FINALIZATION CHECKS PASSED**:
+
+- Python environment and dependency check passed.
+- Automated suite: **122 passed, 10 subtests passed**.
+- Dashboard smoke test rendered all **9 tabs**.
+- Windows CCTV connector package and executable interface validation passed.
+- Complete source + model release archive created with **104 files**, including the trained PPE model, tests, CCTV connector, migrations and documentation.
+- `src_backup` and `tests_backup` were preserved.
+
+These are local validation results, not a claim of physical CCTV field acceptance. The portable CCTV ZIP and source/model release archive are generated locally under `dist/` and `outputs/releases/`; they are not download links hosted by this repository.
+
 ## Portfolio walkthrough
 
 A suggested presentation sequence is documented in [Portfolio demo](docs/DEMO.md). It covers image analysis, recorded-video review, live camera monitoring (when available), reports and limitations.
